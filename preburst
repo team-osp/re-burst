@@ -391,7 +391,8 @@ def sonarlib():
     except OSError:
         recorded = None
     tool = want / "tools" / "port" / "sl_port.py"
-    if recorded is None or not same_path(recorded, want) or newer(TOP / "CMakeLists.txt", used):
+    if recorded is None or not same_path(recorded, want) or newer(TOP / "CMakeLists.txt", used) \
+            or newer(TOP / "sonarlib.pin", used):
         configured = Build().configure(required=False)
         if not configured and tool.is_file():
             say(f"configuring failed (above); running sl_port from {want} as it is")
@@ -400,9 +401,23 @@ def sonarlib():
     return want
 
 
+def read_sonarlib_pin():
+    """Reads SONARLIB_COMMIT and SONARLIB_TAG from sonarlib.pin."""
+    pin = {}
+    pin_file = TOP / "sonarlib.pin"
+    if not pin_file.is_file():
+        die("missing sonarlib.pin")
+    for line in pin_file.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        pin[key.strip()] = value.strip()
+    return pin
+
+
 def pinned_sonarlib():
-    """The gate's check that SONARLIB_DIR, when set, is a clean git checkout (and matches SONARLIB_TAG if explicitly
-    pinned in CMakeLists.txt)."""
+    """The gate's check that SONARLIB_DIR, when set, is a clean git checkout at sonarlib.pin's commit."""
     given = os.environ.get("SONARLIB_DIR")
     if not given:
         return
@@ -412,7 +427,12 @@ def pinned_sonarlib():
         die(f"SONARLIB_DIR={given} is not a git checkout")
     if output(["git", "-C", checkout, "status", "--porcelain", "--untracked-files=no"]) != "":
         die("SONARLIB_DIR has changes not committed: commit them before running gate")
-    say(f"gating against clean SONARLIB_DIR checkout at {head[:10]}")
+    pin = read_sonarlib_pin()
+    expected = pin.get("SONARLIB_COMMIT", "")
+    if expected and head != expected:
+        die(f"SONARLIB_DIR is at {head[:10]}, but sonarlib.pin pins {expected[:10]} ({pin.get('SONARLIB_TAG', '')}); "
+            "update sonarlib.pin or check out the pinned commit before running gate")
+    say(f"gating against clean SONARLIB_DIR checkout at {head[:10]} ({pin.get('SONARLIB_TAG', 'pinned')})")
 
 
 def sl_port(*arguments):

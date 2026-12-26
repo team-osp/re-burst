@@ -16,6 +16,11 @@ on:
         options:
           - staging
           - full
+      sonarlib_tag:
+        description: 'Optional sonarlib tag or commit override (empty: sonarlib.pin)'
+        required: false
+        default: ''
+        type: string
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -116,18 +121,38 @@ jobs:
               if p.name in agent_names or rel.startswith((".claude/", ".cursor/")):
                   errors.append(f"{rel}: agent notes are tracked")
               raw = p.read_bytes()
-              if (rel == "CMakeLists.txt" or rel.startswith(crlf_prefixes)) and b"\r\n" in raw:
+              if (rel in {"CMakeLists.txt", "sonarlib.pin"} or rel.startswith(crlf_prefixes)) and b"\r\n" in raw:
                   errors.append(f"{rel}: contains CRLF line endings")
-              if p.suffix.lower() in {".c", ".h", ".cpp", ".hpp", ".cmake", ".py", ".sh", ".md", ".yml", ".yaml", ".toml"} or p.name == "CMakeLists.txt":
+              if p.suffix.lower() in {".c", ".h", ".cpp", ".hpp", ".cmake", ".py", ".sh", ".md", ".yml", ".yaml", ".toml", ".pin"} or p.name == "CMakeLists.txt":
                   text = raw.decode("utf-8", errors="ignore")
                   if local_path_re.search(text):
                       errors.append(f"{rel}: contains a local absolute path")
 
-          # 4. Verify sonarlib compatible series configuration in CMakeLists.txt.
+          # 4. Verify sonarlib.pin and CMakeLists.txt pin settings.
+          pin_path = root / "sonarlib.pin"
+          if not pin_path.is_file():
+              errors.append("sonarlib.pin is missing")
+          else:
+              pin = {}
+              for line in pin_path.read_text(encoding="utf-8").splitlines():
+                  line = line.strip()
+                  if not line or line.startswith("#"):
+                      continue
+                  if "=" not in line:
+                      errors.append(f"sonarlib.pin: malformed line '{line}'")
+                      continue
+                  k, v = line.split("=", 1)
+                  pin[k.strip()] = v.strip()
+              if not pin.get("SONARLIB_GIT_REPOSITORY"):
+                  errors.append("sonarlib.pin: SONARLIB_GIT_REPOSITORY is missing")
+              commit = pin.get("SONARLIB_COMMIT", "")
+              if not re.fullmatch(r"[0-9a-f]{40}", commit):
+                  errors.append(f"sonarlib.pin: SONARLIB_COMMIT must be a 40-char lowercase hex SHA (got '{commit}')")
+              tag = pin.get("SONARLIB_TAG", "")
+              if not tag or tag in {"master", "main", "staging", "HEAD"}:
+                  errors.append(f"sonarlib.pin: SONARLIB_TAG must be a release tag, not '{tag}'")
+
           cmake_text = (root / "CMakeLists.txt").read_text(encoding="utf-8")
-          series_m = re.search(r'set\(SONARLIB_COMPAT_SERIES\s+"([^"]+)"', cmake_text)
-          if not series_m or not re.match(r"^v\d+(\.\d+)?$", series_m.group(1)):
-              errors.append("CMakeLists.txt: SONARLIB_COMPAT_SERIES must be a release series like v0 or v1")
           tag_m = re.search(r'set\(SONARLIB_TAG\s+"([^"]*)"', cmake_text)
           if tag_m and tag_m.group(1) in {"master", "main", "staging", "HEAD"}:
               errors.append(f"CMakeLists.txt: SONARLIB_TAG must not be a floating branch '{tag_m.group(1)}'")
@@ -139,6 +164,31 @@ jobs:
               sys.exit(1)
           print("PR sanity checks passed.")
           EOF
+
+  # Advisory formatting check: runs clang-format 23 on every push and PR, printing the exact diff on mismatch.
+  format:
+    name: Format (clang-format 23)
+    needs: [approve-pr]
+    if: ${{ always() && (needs.approve-pr.result == 'success' || needs.approve-pr.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang-format 23
+        run: |
+          python3 -m venv /tmp/clang-format-venv
+          /tmp/clang-format-venv/bin/pip install --no-cache-dir 'clang-format>=23,<24'
+          /tmp/clang-format-venv/bin/clang-format --version
+      - name: Check formatting
+        run: |
+          mapfile -d '' FILES < <(git -c core.quotePath=false ls-files -z -- '*.c' '*.cc' '*.cpp' '*.h' '*.hpp' '*.inl' \
+            ':(exclude)decomp/**' ':(exclude)override/**' ':(exclude)include/**')
+          if [ "${#FILES[@]}" -gt 0 ] && ! /tmp/clang-format-venv/bin/clang-format --dry-run --Werror "${FILES[@]}"; then
+            echo "::warning::Formatting differs from clang-format 23 (.clang-format). Install with 'pip install clang-format>=23,<24' and run 'clang-format -i <files>', or apply the diff below."
+            /tmp/clang-format-venv/bin/clang-format -i "${FILES[@]}"
+            git diff
+            exit 1
+          fi
 
   # Staging integration build (single cached Linux GCC runner):
   # Runs on pushes to `staging` (batched via cancel-in-progress), PRs/pushes to `master`, and workflow_dispatch.
@@ -191,9 +241,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build-ci/sl_port/rewrite/cache
-          key: linux-ci-gcc-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
+          key: linux-ci-gcc-slport-${{ hashFiles('port.toml', 'port.lock', 'sonarlib.pin', 'CMakeLists.txt') }}-${{ github.sha }}
           restore-keys: |
-            linux-ci-gcc-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
+            linux-ci-gcc-slport-${{ hashFiles('port.toml', 'port.lock', 'sonarlib.pin', 'CMakeLists.txt') }}-
             linux-ci-gcc-slport-
 
       - name: Configure
@@ -203,10 +253,11 @@ jobs:
           CCACHE_NOHASHDIR: "true"
           CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
           CCACHE_MAXSIZE: 1G
+          SONARLIB_TAG_OVERRIDE: ${{ inputs.sonarlib_tag }}
         run: |
-          PRE_ARG=""
-          if [ "${{ github.ref_name }}" = "staging" ]; then
-            PRE_ARG="-DSONARLIB_ALLOW_PRERELEASE=ON"
+          TAG_ARG=()
+          if [ -n "${SONARLIB_TAG_OVERRIDE:-}" ]; then
+            TAG_ARG=("-DSONARLIB_TAG=${SONARLIB_TAG_OVERRIDE}")
           fi
           cmake -S . -B build-ci -G Ninja \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
@@ -216,7 +267,7 @@ jobs:
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DPython3_EXECUTABLE=/usr/bin/python3 \
-            ${PRE_ARG}
+            "${TAG_ARG[@]}"
 
       - name: Build
         env:
@@ -283,9 +334,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build-ci/sl_port/rewrite/cache
-          key: linux-ci-clang-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
+          key: linux-ci-clang-slport-${{ hashFiles('port.toml', 'port.lock', 'sonarlib.pin', 'CMakeLists.txt') }}-${{ github.sha }}
           restore-keys: |
-            linux-ci-clang-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
+            linux-ci-clang-slport-${{ hashFiles('port.toml', 'port.lock', 'sonarlib.pin', 'CMakeLists.txt') }}-
             linux-ci-clang-slport-
 
       - name: Configure
@@ -295,7 +346,12 @@ jobs:
           CCACHE_NOHASHDIR: "true"
           CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
           CCACHE_MAXSIZE: 1G
+          SONARLIB_TAG_OVERRIDE: ${{ inputs.sonarlib_tag }}
         run: |
+          TAG_ARG=()
+          if [ -n "${SONARLIB_TAG_OVERRIDE:-}" ]; then
+            TAG_ARG=("-DSONARLIB_TAG=${SONARLIB_TAG_OVERRIDE}")
+          fi
           cmake -S . -B build-ci -G Ninja \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_C_COMPILER=clang \
@@ -303,7 +359,8 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-            -DPython3_EXECUTABLE=/usr/bin/python3
+            -DPython3_EXECUTABLE=/usr/bin/python3 \
+            "${TAG_ARG[@]}"
 
       - name: Build
         env:
@@ -381,9 +438,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build-ci/sl_port/rewrite/cache
-          key: win-ci-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
+          key: win-ci-slport-${{ hashFiles('port.toml', 'port.lock', 'sonarlib.pin', 'CMakeLists.txt') }}-${{ github.sha }}
           restore-keys: |
-            win-ci-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
+            win-ci-slport-${{ hashFiles('port.toml', 'port.lock', 'sonarlib.pin', 'CMakeLists.txt') }}-
             win-ci-slport-
 
       - name: Configure team-osp auth (if private)
@@ -403,13 +460,24 @@ jobs:
           CCACHE_NOHASHDIR: "true"
           CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
           CCACHE_MAXSIZE: 1G
+          SONARLIB_TAG_OVERRIDE: ${{ inputs.sonarlib_tag }}
         run: |
           /clang64/bin/python3.exe -c "import pathlib, sys; d = pathlib.Path('decomp/middleware/cri/src/adx/AdxtStart.cpp').read_bytes(); sys.exit(0 if b'\r\n' not in d else 'ERROR: decomp checked out with CRLF')"
           /clang64/bin/python3.exe -c "import clang.cindex as ci; ci.Index.create(); print('libclang OK')"
           DXC_ARG=()
           DXC_WIN=$(find "/c/Program Files (x86)/Windows Kits/10/bin" -path "*/x64/dxc.exe" 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$DXC_WIN" ] && [ -n "${VULKAN_SDK:-}" ]; then
+            VSDK_POSIX=$(cygpath -u "$VULKAN_SDK")
+            if [ -x "$VSDK_POSIX/Bin/dxc.exe" ]; then
+              DXC_WIN="$VSDK_POSIX/Bin/dxc.exe"
+            fi
+          fi
           if [ -n "$DXC_WIN" ]; then
-            DXC_ARG=("-DSONAR_DXC_EXECUTABLE=$DXC_WIN")
+            DXC_ARG=("-DSONAR_DXC_EXECUTABLE=$(cygpath -m "$DXC_WIN")")
+          fi
+          TAG_ARG=()
+          if [ -n "${SONARLIB_TAG_OVERRIDE:-}" ]; then
+            TAG_ARG=("-DSONARLIB_TAG=${SONARLIB_TAG_OVERRIDE}")
           fi
           ccache -z
           cmake -S . -B build-ci -G Ninja \
@@ -420,7 +488,8 @@ jobs:
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DPython3_EXECUTABLE=/clang64/bin/python3.exe \
-            "${DXC_ARG[@]}"
+            "${DXC_ARG[@]}" \
+            "${TAG_ARG[@]}"
           cmake --build build-ci --parallel
           ccache -s
           { ldd build-ci/preburst_port.exe; ldd build-ci/preburst-import.exe; } \

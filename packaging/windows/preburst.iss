@@ -75,8 +75,8 @@ begin
     'Game Disc Image (Optional)',
     'Import your Phantasy Star Online Episode I & II Plus (GPOE8P, rev 2) disc',
     'Select your unmodified USA .iso or .gcm disc image to import game assets now. ' +
-    'If you leave this blank, pre:burst will prompt on first launch.' + #13#10 + #13#10 +
-    'Saves are stored in %APPDATA%\reburst\preburst\saves and preserved across uninstalls.'
+    'If you leave this blank, pre:burst keeps any existing preburst.pkg or prompts on first launch.' + #13#10 + #13#10 +
+    'Saves and settings live in %APPDATA%\reburst\preburst and are preserved across upgrades and uninstalls.'
   );
   DiscPage.Add(
     'Disc image (.iso or .gcm):',

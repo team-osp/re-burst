@@ -8,10 +8,9 @@ param(
 $ErrorActionPreference = "Stop"
 $Stage = Join-Path ([System.IO.Path]::GetTempPath()) ("preburst-win-portable-" + [Guid]::NewGuid().ToString("N"))
 $PkgRoot = Join-Path $Stage "preburst-windows-portable"
+# Do not ship an empty userdata\ directory in the archive so extracting or dragging
+# an update over an existing portable folder can never prompt to replace or touch saves.
 New-Item -ItemType Directory -Force -Path $PkgRoot | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $PkgRoot "userdata\saves") | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $PkgRoot "userdata\config") | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $PkgRoot "userdata\logs") | Out-Null
 
 try {
     Copy-Item (Join-Path $BuildDir "preburst_port.exe") (Join-Path $PkgRoot "preburst_port.exe")
@@ -54,7 +53,7 @@ Portable Folder Layout:
   libc++.dll             Bundled C++ runtime (keep beside the .exe)
   preburst.portable      Enables portable mode (do not delete)
   preburst.pkg           Imported game assets (created on first launch)
-  userdata\
+  userdata\              Created on first launch (preserved when extracting updates)
     saves\               Memory card saves
     config\              settings.toml and servers.toml
     logs\                Runtime logs and crash reports

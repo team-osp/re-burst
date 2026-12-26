@@ -50,9 +50,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build-rel/sl_port/rewrite/cache
-          key: linux-rel-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
+          key: linux-rel-slport-${{ hashFiles('port.toml', 'port.lock', 'sonarlib.pin', 'CMakeLists.txt') }}-${{ github.sha }}
           restore-keys: |
-            linux-rel-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
+            linux-rel-slport-${{ hashFiles('port.toml', 'port.lock', 'sonarlib.pin', 'CMakeLists.txt') }}-
             linux-rel-slport-
 
       - name: Configure and build
@@ -63,10 +63,6 @@ jobs:
           CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
           CCACHE_MAXSIZE: 1G
         run: |
-          PRE_ARG=""
-          if [[ "${{ github.ref_name }}" == *-* ]]; then
-            PRE_ARG="-DSONARLIB_ALLOW_PRERELEASE=ON"
-          fi
           ccache -z
           cmake -S . -B build-rel -G Ninja \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
@@ -75,8 +71,7 @@ jobs:
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON \
             -DPREBURST_RAYS=ON \
-            -DPython3_EXECUTABLE=/usr/bin/python3 \
-            ${PRE_ARG}
+            -DPython3_EXECUTABLE=/usr/bin/python3
           cmake --build build-rel --parallel
           ccache -s
 
@@ -101,23 +96,29 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Pre-fetch sonarlib if private token provided
+      - name: Pre-fetch pinned sonarlib
         env:
           SONARLIB_TOKEN: ${{ secrets.SONARLIB_TOKEN }}
         run: |
+          set -euo pipefail
+          # shellcheck disable=SC1091
+          source ./sonarlib.pin
+          REPO="${SONARLIB_GIT_REPOSITORY}"
           if [ -n "${SONARLIB_TOKEN:-}" ]; then
-            REPO="https://x-access-token:${SONARLIB_TOKEN}@github.com/team-osp/sonarlib.git"
-            PRE_FLAG=""
-            if [[ "${{ github.ref_name }}" == *-* ]]; then
-              PRE_FLAG="--allow-prerelease"
-            fi
-            PIN=$(python3 cmake/resolve_sonarlib_tag.py --repo "$REPO" --series v0 --fallback v0.4.0 $PRE_FLAG)
-            mkdir -p flatpak-sonarlib
-            git -C flatpak-sonarlib init
-            git -C flatpak-sonarlib fetch --depth 1 "$REPO" "$PIN"
-            git -C flatpak-sonarlib checkout FETCH_HEAD
-            rm -rf flatpak-sonarlib/.git
+            REPO="${REPO/https:\/\/github.com\//https:\/\/x-access-token:${SONARLIB_TOKEN}@github.com\/}"
           fi
+          mkdir -p flatpak-sonarlib
+          git -C flatpak-sonarlib init
+          if ! git -C flatpak-sonarlib fetch --depth 1 "$REPO" "${SONARLIB_COMMIT}"; then
+            git -C flatpak-sonarlib fetch --depth 1 "$REPO" "refs/tags/${SONARLIB_TAG}"
+          fi
+          git -C flatpak-sonarlib checkout "${SONARLIB_COMMIT}"
+          ACTUAL=$(git -C flatpak-sonarlib rev-parse HEAD)
+          if [ "$ACTUAL" != "${SONARLIB_COMMIT}" ]; then
+            echo "ERROR: fetched sonarlib HEAD ($ACTUAL) != sonarlib.pin (${SONARLIB_COMMIT})" >&2
+            exit 1
+          fi
+          rm -rf flatpak-sonarlib/.git
 
       - name: Install Flatpak and runtime
         run: |
@@ -187,9 +188,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build-rel/sl_port/rewrite/cache
-          key: win-rel-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
+          key: win-rel-slport-${{ hashFiles('port.toml', 'port.lock', 'sonarlib.pin', 'CMakeLists.txt') }}-${{ github.sha }}
           restore-keys: |
-            win-rel-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
+            win-rel-slport-${{ hashFiles('port.toml', 'port.lock', 'sonarlib.pin', 'CMakeLists.txt') }}-
             win-rel-slport-
 
       - name: Configure, build, and test (CLANG64)
@@ -209,12 +210,14 @@ jobs:
           /clang64/bin/python3.exe -c "import clang.cindex as ci; ci.Index.create(); print('libclang OK')"
           DXC_ARG=()
           DXC_WIN=$(find "/c/Program Files (x86)/Windows Kits/10/bin" -path "*/x64/dxc.exe" 2>/dev/null | sort -V | tail -n 1 || true)
-          if [ -n "$DXC_WIN" ]; then
-            DXC_ARG=("-DSONAR_DXC_EXECUTABLE=$DXC_WIN")
+          if [ -z "$DXC_WIN" ] && [ -n "${VULKAN_SDK:-}" ]; then
+            VSDK_POSIX=$(cygpath -u "$VULKAN_SDK")
+            if [ -x "$VSDK_POSIX/Bin/dxc.exe" ]; then
+              DXC_WIN="$VSDK_POSIX/Bin/dxc.exe"
+            fi
           fi
-          PRE_ARG=()
-          if [[ "${{ github.ref_name }}" == *-* ]]; then
-            PRE_ARG=("-DSONARLIB_ALLOW_PRERELEASE=ON")
+          if [ -n "$DXC_WIN" ]; then
+            DXC_ARG=("-DSONAR_DXC_EXECUTABLE=$(cygpath -m "$DXC_WIN")")
           fi
           ccache -z
           cmake -S . -B build-rel -G Ninja \
@@ -227,8 +230,7 @@ jobs:
             -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON \
             -DPREBURST_RAYS=ON \
             -DPython3_EXECUTABLE=/clang64/bin/python3.exe \
-            "${DXC_ARG[@]}" \
-            "${PRE_ARG[@]}"
+            "${DXC_ARG[@]}"
           cmake --build build-rel --parallel
           ccache -s
           { ldd build-rel/preburst_port.exe; ldd build-rel/preburst-import.exe; } \

@@ -33,8 +33,10 @@ Linux only:
 
 Each choice stays until it is changed. `test` and `gate` take the same options.
 
-`SONARLIB_DIR=<checkout>` builds against that sonarlib checkout instead of the pinned commit. `gate` requires that
-checkout to be at the pinned commit, with no changes.
+`SONARLIB_DIR=<checkout>` builds against that sonarlib checkout instead of the commit pinned in `sonarlib.pin`
+(`-DSONARLIB_TAG=<tag-or-sha>` overrides the fetched ref; `-DSONARLIB_TRACK_LATEST=ON` opts in to resolving the
+latest compatible release tag). `gate` requires `SONARLIB_DIR` to be at the pinned commit, with no uncommitted
+changes.
 
 `./preburst pgo` makes the profile-guided build in `build-pgo/` (`--clang`: `build-pgo-clang/`), with sonarlib's
 `SONAR_PROFILE`, as Animal Crossing's port does. It builds a port that counts its branches and calls, trains it with

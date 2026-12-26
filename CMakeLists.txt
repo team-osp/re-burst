@@ -60,38 +60,66 @@ if(PREBURST_RAYS)
 endif()
 
 include(FetchContent)
-# By default, track the latest compatible sonarlib release tag in SONARLIB_COMPAT_SERIES (e.g. v0 -> v0.X.Y)
-# so patch/minor sonarlib releases are picked up automatically without manual pin bumps. Pass SONARLIB_DIR=<path>
-# to build against a local checkout, or SONARLIB_TAG=<tag/sha> to force an exact ref.
-set(SONARLIB_GIT_REPOSITORY "https://github.com/team-osp/sonarlib.git" CACHE STRING "sonarlib Git repository")
-set(SONARLIB_COMPAT_SERIES "v0" CACHE STRING "Compatible sonarlib release tag series (tracks latest matching release)")
-set(SONARLIB_FALLBACK_TAG "v0.4.0" CACHE STRING "Fallback sonarlib tag used when offline")
-set(SONARLIB_TAG "" CACHE STRING "Optional explicit sonarlib tag or commit override (empty: latest in series)")
-option(SONARLIB_ALLOW_PRERELEASE "Allow pre-release tags (-rc.*) when auto-resolving sonarlib" OFF)
+# Single source of truth for the pinned sonarlib release (sonarlib.pin). Reconfigure automatically when it changes.
+set(_preburst_sonarlib_pin "${CMAKE_CURRENT_SOURCE_DIR}/sonarlib.pin")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${_preburst_sonarlib_pin}")
+file(STRINGS "${_preburst_sonarlib_pin}" _preburst_pin_lines)
+set(_pin_sonarlib_repo "")
+set(_pin_sonarlib_tag "")
+set(_pin_sonarlib_commit "")
+foreach(_line IN LISTS _preburst_pin_lines)
+    if(_line MATCHES "^#|^$")
+        continue()
+    elseif(_line MATCHES "^SONARLIB_GIT_REPOSITORY=(.+)$")
+        set(_pin_sonarlib_repo "${CMAKE_MATCH_1}")
+    elseif(_line MATCHES "^SONARLIB_TAG=(.+)$")
+        set(_pin_sonarlib_tag "${CMAKE_MATCH_1}")
+    elseif(_line MATCHES "^SONARLIB_COMMIT=(.+)$")
+        set(_pin_sonarlib_commit "${CMAKE_MATCH_1}")
+    endif()
+endforeach()
+string(LENGTH "${_pin_sonarlib_commit}" _pin_sonarlib_commit_len)
+if(NOT _pin_sonarlib_repo OR NOT _pin_sonarlib_commit_len EQUAL 40 OR NOT _pin_sonarlib_commit MATCHES "^[0-9a-f]+$")
+    message(FATAL_ERROR "pre:burst: invalid or incomplete sonarlib.pin (expected SONARLIB_GIT_REPOSITORY and 40-char SONARLIB_COMMIT)")
+endif()
+
+# By default, build against the exact commit pinned in sonarlib.pin for reproducible local, CI, and release builds.
+# Override with SONARLIB_DIR=<path> (local checkout), -DSONARLIB_TAG=<tag-or-sha> (explicit ref), or
+# -DSONARLIB_TRACK_LATEST=ON (opt-in floating latest tag in SONARLIB_COMPAT_SERIES).
+set(SONARLIB_GIT_REPOSITORY "${_pin_sonarlib_repo}" CACHE STRING "sonarlib Git repository")
+set(SONARLIB_TAG "" CACHE STRING "Optional explicit sonarlib tag or commit override (empty: sonarlib.pin)")
+option(SONARLIB_TRACK_LATEST "Opt-in: resolve latest compatible sonarlib release tag instead of sonarlib.pin" OFF)
+set(SONARLIB_COMPAT_SERIES "v0" CACHE STRING "Compatible sonarlib release tag series (used with SONARLIB_TRACK_LATEST)")
+option(SONARLIB_ALLOW_PRERELEASE "Allow pre-release tags (-rc.*) when SONARLIB_TRACK_LATEST is ON" OFF)
 
 if(SONARLIB_DIR)
-    set(_preburst_sonarlib_tag "${SONARLIB_FALLBACK_TAG}")
+    set(_preburst_sonarlib_ref "${_pin_sonarlib_commit}")
+    message(STATUS "pre:burst: using local sonarlib checkout at ${SONARLIB_DIR}")
 elseif(SONARLIB_TAG)
-    set(_preburst_sonarlib_tag "${SONARLIB_TAG}")
-else()
-    set(_resolve_args --repo "${SONARLIB_GIT_REPOSITORY}" --series "${SONARLIB_COMPAT_SERIES}" --fallback "${SONARLIB_FALLBACK_TAG}")
+    set(_preburst_sonarlib_ref "${SONARLIB_TAG}")
+    message(STATUS "pre:burst: using explicit sonarlib ref ${_preburst_sonarlib_ref}")
+elseif(SONARLIB_TRACK_LATEST)
+    set(_resolve_args --repo "${SONARLIB_GIT_REPOSITORY}" --series "${SONARLIB_COMPAT_SERIES}" --fallback "${_pin_sonarlib_tag}")
     if(SONARLIB_ALLOW_PRERELEASE)
         list(APPEND _resolve_args --allow-prerelease)
     endif()
     execute_process(
         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/resolve_sonarlib_tag.py" ${_resolve_args}
-        OUTPUT_VARIABLE _preburst_sonarlib_tag
+        OUTPUT_VARIABLE _preburst_sonarlib_ref
         OUTPUT_STRIP_TRAILING_WHITESPACE
         RESULT_VARIABLE _resolve_rc)
-    if(NOT _resolve_rc EQUAL 0 OR NOT _preburst_sonarlib_tag)
-        set(_preburst_sonarlib_tag "${SONARLIB_FALLBACK_TAG}")
+    if(NOT _resolve_rc EQUAL 0 OR NOT _preburst_sonarlib_ref)
+        set(_preburst_sonarlib_ref "${_pin_sonarlib_commit}")
     endif()
-    message(STATUS "pre:burst: resolved sonarlib tag ${_preburst_sonarlib_tag} (series ${SONARLIB_COMPAT_SERIES}.*)")
+    message(STATUS "pre:burst: resolved latest sonarlib tag ${_preburst_sonarlib_ref} (series ${SONARLIB_COMPAT_SERIES}.*)")
+else()
+    set(_preburst_sonarlib_ref "${_pin_sonarlib_commit}")
+    message(STATUS "pre:burst: using pinned sonarlib ${_pin_sonarlib_tag} (${_pin_sonarlib_commit})")
 endif()
 
 FetchContent_Declare(sonarlib
     GIT_REPOSITORY "${SONARLIB_GIT_REPOSITORY}"
-    GIT_TAG "${_preburst_sonarlib_tag}"
+    GIT_TAG "${_preburst_sonarlib_ref}"
     EXCLUDE_FROM_ALL)
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
@@ -1063,7 +1091,7 @@ set_tests_properties(preburst_adx PROPERTIES TIMEOUT 60)
 add_test(NAME preburst_prs COMMAND preburst_game_test prs)
 add_test(NAME preburst_scene_fixture COMMAND preburst_game_test scene_fixture)
 foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty shadow_map capture_rect
-                       pass_ids hud_anchors particles_unordered project_sdk loading_star_bounds)
+                       pass_ids hud_anchors particles_unordered project_sdk loading_star_bounds status_follower)
     add_test(NAME preburst_view_${check} COMMAND preburst_game_test view_${check})
 endforeach()
 foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable object_owners no_cpu_vertices
