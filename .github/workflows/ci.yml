@@ -16,6 +16,11 @@ on:
         options:
           - staging
           - full
+      sonarlib_ref:
+        description: 'Optional sonarlib override (branch, tag, SHA, #PR, or owner/repo@ref; empty: branch-paired)'
+        required: false
+        default: ''
+        type: string
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -32,27 +37,83 @@ jobs:
     steps:
       - run: echo "Fork PR CI approved by maintainer"
 
-  # Lightweight static checks: runs on every PR and push (~20s).
-  # For contributor PRs targeting `staging`, this is the only CI job that runs;
-  # full builds run on `staging` pushes (batched) and on `staging -> master` promotion PRs.
+  # Fast static checks + single sonarlib resolution for the whole workflow run (~15s).
   pr-checks:
-    name: PR Sanity Checks
+    name: PR Sanity & Resolve sonarlib
     needs: [approve-pr]
     if: ${{ always() && (needs.approve-pr.result == 'success' || needs.approve-pr.result == 'skipped') }}
     runs-on: ubuntu-24.04
+    outputs:
+      sonarlib_repo: ${{ steps.resolve.outputs.sonarlib_repo }}
+      sonarlib_repo_slug: ${{ steps.resolve.outputs.sonarlib_repo_slug }}
+      sonarlib_ref: ${{ steps.resolve.outputs.sonarlib_ref }}
+      sonarlib_sha: ${{ steps.resolve.outputs.sonarlib_sha }}
+      sonarlib_short_sha: ${{ steps.resolve.outputs.sonarlib_short_sha }}
+      sonarlib_source: ${{ steps.resolve.outputs.sonarlib_source }}
+      sonarlib_pr_number: ${{ steps.resolve.outputs.sonarlib_pr_number }}
+      sonarlib_pr_merged: ${{ steps.resolve.outputs.sonarlib_pr_merged }}
+      code_changed: ${{ steps.changes.outputs.code_changed }}
+      cpp_changed: ${{ steps.changes.outputs.cpp_changed }}
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Verify repo hygiene, overrides, line endings, and sonarlib pin
+      - name: Detect changed file scopes
+        id: changes
         env:
           EVENT_NAME: ${{ github.event_name }}
-          BASE_REF: ${{ github.base_ref }}
-          REF_NAME: ${{ github.ref_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [ "${EVENT_NAME}" != "pull_request" ] || [ -z "${BASE_SHA:-}" ]; then
+            echo "code_changed=true" >> "$GITHUB_OUTPUT"
+            echo "cpp_changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git fetch --no-tags --depth=1 origin "${BASE_SHA}" >/dev/null 2>&1 || true
+          python3 - "${BASE_SHA}" <<'EOF' >> "$GITHUB_OUTPUT"
+          import pathlib, subprocess, sys
+
+          base_sha = sys.argv[1]
+          res = subprocess.run(
+              ["git", "diff", "--name-only", base_sha, "HEAD"],
+              capture_output=True, text=True,
+          )
+          if res.returncode != 0:
+              print("code_changed=true")
+              print("cpp_changed=true")
+              sys.exit(0)
+
+          files = [f.strip() for f in res.stdout.splitlines() if f.strip()]
+          if not files:
+              print("code_changed=true")
+              print("cpp_changed=true")
+              sys.exit(0)
+
+          def is_doc_only(path: str) -> bool:
+              p = pathlib.PurePosixPath(path)
+              if p.suffix.lower() == ".md":
+                  return True
+              if path.startswith("docs/") or path in {"LICENSE", ".github/PULL_REQUEST_TEMPLATE.md"}:
+                  return True
+              return False
+
+          cpp_exts = {".c", ".cc", ".cpp", ".h", ".hpp", ".inl"}
+          code_changed = any(not is_doc_only(f) for f in files)
+          cpp_changed = any(
+              (pathlib.PurePosixPath(f).suffix.lower() in cpp_exts or f == ".clang-format")
+              and not f.startswith(("decomp/", "override/", "include/"))
+              for f in files
+          )
+          print(f"code_changed={'true' if code_changed else 'false'}")
+          print(f"cpp_changed={'true' if cpp_changed else 'false'}")
+          EOF
+
+      - name: Verify repo hygiene, overrides, line endings, and branch cleanliness
         run: |
           python3 - <<'EOF'
-          import json, os, pathlib, re, subprocess, sys
+          import json, pathlib, re, subprocess, sys
 
           root = pathlib.Path(".")
           errors = []
@@ -123,14 +184,11 @@ jobs:
                   if local_path_re.search(text):
                       errors.append(f"{rel}: contains a local absolute path")
 
-          # 4. Verify sonarlib compatible series configuration in CMakeLists.txt.
-          cmake_text = (root / "CMakeLists.txt").read_text(encoding="utf-8")
-          series_m = re.search(r'set\(SONARLIB_COMPAT_SERIES\s+"([^"]+)"', cmake_text)
-          if not series_m or not re.match(r"^v\d+(\.\d+)?$", series_m.group(1)):
-              errors.append("CMakeLists.txt: SONARLIB_COMPAT_SERIES must be a release series like v0 or v1")
-          tag_m = re.search(r'set\(SONARLIB_TAG\s+"([^"]*)"', cmake_text)
-          if tag_m and tag_m.group(1) in {"master", "main", "staging", "HEAD"}:
-              errors.append(f"CMakeLists.txt: SONARLIB_TAG must not be a floating branch '{tag_m.group(1)}'")
+          # 4. Branches (staging/master) stay unlocked; sonarlib.lock belongs ONLY on release tags v*.
+          if (root / "sonarlib.lock").exists():
+              errors.append("sonarlib.lock must not be committed to staging/master (it belongs only on release tags v*)")
+          if (root / "sonarlib.pin").exists():
+              errors.append("legacy sonarlib.pin must be removed; sonarlib is resolved via cmake/resolve_sonarlib.py")
 
           if errors:
               print("PR sanity check failed:", file=sys.stderr)
@@ -140,8 +198,84 @@ jobs:
           print("PR sanity checks passed.")
           EOF
 
-  # Staging integration build (single cached Linux GCC runner):
-  # Runs on pushes to `staging` (batched via cancel-in-progress), PRs/pushes to `master`, and workflow_dispatch.
+      - name: Resolve sonarlib commit once for all jobs
+        id: resolve
+        env:
+          SONARLIB_TOKEN: ${{ secrets.SONARLIB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          INPUT_REF: ${{ inputs.sonarlib_ref }}
+          TARGET_BRANCH: ${{ github.base_ref || github.ref_name }}
+        run: |
+          set -euo pipefail
+          PR_BODY_FILE="${RUNNER_TEMP}/pr-body.txt"
+          printf '%s' "${PR_BODY:-}" > "${PR_BODY_FILE}"
+          OUT="$(python3 cmake/resolve_sonarlib.py resolve \
+            --port-dir . \
+            --branch "${TARGET_BRANCH}" \
+            --ref "${INPUT_REF:-}" \
+            --pr-body-file "${PR_BODY_FILE}" \
+            --token-env SONARLIB_TOKEN \
+            --format github-output)"
+          echo "${OUT}" | tee -a "$GITHUB_OUTPUT"
+
+          # Parse outputs for step summary and unmerged paired-PR warning banner.
+          REPO_SLUG="$(echo "${OUT}" | sed -n 's/^sonarlib_repo_slug=//p')"
+          REF="$(echo "${OUT}" | sed -n 's/^sonarlib_ref=//p')"
+          SHA="$(echo "${OUT}" | sed -n 's/^sonarlib_sha=//p')"
+          SHORT_SHA="$(echo "${OUT}" | sed -n 's/^sonarlib_short_sha=//p')"
+          SOURCE="$(echo "${OUT}" | sed -n 's/^sonarlib_source=//p')"
+          PR_NUM="$(echo "${OUT}" | sed -n 's/^sonarlib_pr_number=//p')"
+          PR_MERGED="$(echo "${OUT}" | sed -n 's/^sonarlib_pr_merged=//p')"
+
+          {
+            echo "### Resolved \`sonarlib\`"
+            echo "- **Repo:** \`${REPO_SLUG}\`"
+            echo "- **Ref:** \`${REF}\`"
+            echo "- **Commit:** \`${SHA}\`"
+            echo "- **Source:** \`${SOURCE}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "${PR_NUM}" ] && [ "${PR_MERGED}" != "true" ]; then
+            MSG="Paired PR build: testing against unmerged ${REPO_SLUG}#${PR_NUM} (${SHORT_SHA}). Merge ${REPO_SLUG}#${PR_NUM} before merging this PR."
+            echo "::warning::${MSG}"
+            {
+              echo ""
+              echo "> [!WARNING]"
+              echo "> **${MSG}**"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  # Advisory formatting check: runs clang-format 23 only when C/C++ files changed.
+  format:
+    name: Format (clang-format 23)
+    needs: [approve-pr, pr-checks]
+    if: >-
+      always() &&
+      (needs.approve-pr.result == 'success' || needs.approve-pr.result == 'skipped') &&
+      needs.pr-checks.result == 'success' &&
+      needs.pr-checks.outputs.cpp_changed == 'true'
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install clang-format 23
+        run: |
+          python3 -m venv /tmp/clang-format-venv
+          /tmp/clang-format-venv/bin/pip install --no-cache-dir 'clang-format>=23,<24'
+          /tmp/clang-format-venv/bin/clang-format --version
+      - name: Check formatting
+        run: |
+          mapfile -d '' FILES < <(git -c core.quotePath=false ls-files -z -- '*.c' '*.cc' '*.cpp' '*.h' '*.hpp' '*.inl' \
+            ':(exclude)decomp/**' ':(exclude)override/**' ':(exclude)include/**')
+          if [ "${#FILES[@]}" -gt 0 ] && ! /tmp/clang-format-venv/bin/clang-format --dry-run --Werror "${FILES[@]}"; then
+            echo "::warning::Formatting differs from clang-format 23 (.clang-format). Install with 'pip install clang-format>=23,<24' and run 'clang-format -i <files>', or apply the diff below."
+            /tmp/clang-format-venv/bin/clang-format -i "${FILES[@]}"
+            git diff
+            exit 1
+          fi
+
+  # Fast cached Linux GCC build: runs on all code PRs (staging & master), pushes, and workflow_dispatch.
   linux-gcc:
     name: Linux (gcc)
     needs: [approve-pr, pr-checks]
@@ -149,65 +283,30 @@ jobs:
       always() &&
       (needs.approve-pr.result == 'success' || needs.approve-pr.result == 'skipped') &&
       needs.pr-checks.result == 'success' &&
-      (
-        github.event_name == 'push' ||
-        github.event_name == 'workflow_dispatch' ||
-        (github.event_name == 'pull_request' && (github.base_ref == 'master' || github.base_ref == 'main'))
-      )
+      needs.pr-checks.outputs.code_changed == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: recursive
 
-      - name: Configure team-osp auth (if private)
-        env:
-          SONARLIB_TOKEN: ${{ secrets.SONARLIB_TOKEN }}
-        run: |
-          if [ -n "${SONARLIB_TOKEN:-}" ]; then
-            git config --global url."https://x-access-token:${SONARLIB_TOKEN}@github.com/team-osp/".insteadOf "https://github.com/team-osp/"
-          fi
-
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            ninja-build ccache clang-20 libclang-20-dev python3-clang-20 \
-            glslang-tools spirv-tools \
-            libfreetype-dev libgl-dev libegl-dev \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev \
-            libwayland-dev libxkbcommon-dev libdbus-1-dev libudev-dev \
-            libasound2-dev libpulse-dev libpipewire-0.3-dev
-
-      - name: Cache ccache
-        uses: actions/cache@v4
+      - uses: ./.github/actions/setup-sonarlib
         with:
-          path: .ccache
-          key: linux-ci-gcc-ccache-${{ github.sha }}
-          restore-keys: |
-            linux-ci-gcc-ccache-
+          repo: ${{ needs.pr-checks.outputs.sonarlib_repo }}
+          ref: ${{ needs.pr-checks.outputs.sonarlib_ref }}
+          sha: ${{ needs.pr-checks.outputs.sonarlib_sha }}
+          token: ${{ secrets.SONARLIB_TOKEN }}
 
-      - name: Cache sl_port AST cache
-        uses: actions/cache@v4
+      - uses: ./.github/actions/setup-linux
         with:
-          path: build-ci/sl_port/rewrite/cache
-          key: linux-ci-gcc-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
-          restore-keys: |
-            linux-ci-gcc-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
-            linux-ci-gcc-slport-
+          compiler: gcc
+          sonarlib-sha: ${{ needs.pr-checks.outputs.sonarlib_sha }}
+          build-dir: build-ci
+          cache-prefix: ci
 
-      - name: Configure
-        env:
-          CCACHE_DIR: ${{ github.workspace }}/.ccache
-          CCACHE_BASEDIR: ${{ github.workspace }}
-          CCACHE_NOHASHDIR: "true"
-          CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
-          CCACHE_MAXSIZE: 1G
+      - name: Configure & Build
         run: |
-          PRE_ARG=""
-          if [ "${{ github.ref_name }}" = "staging" ]; then
-            PRE_ARG="-DSONARLIB_ALLOW_PRERELEASE=ON"
-          fi
+          ccache -z
           cmake -S . -B build-ci -G Ninja \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_C_COMPILER=gcc \
@@ -216,24 +315,14 @@ jobs:
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DPython3_EXECUTABLE=/usr/bin/python3 \
-            ${PRE_ARG}
-
-      - name: Build
-        env:
-          CCACHE_DIR: ${{ github.workspace }}/.ccache
-          CCACHE_BASEDIR: ${{ github.workspace }}
-          CCACHE_NOHASHDIR: "true"
-          CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
-          CCACHE_MAXSIZE: 1G
-        run: |
-          ccache -z
+            -DSONARLIB_DIR="${SONARLIB_DIR}"
           cmake --build build-ci --parallel
           ccache -s
 
       - name: Test
         run: ctest --test-dir build-ci --output-on-failure --parallel
 
-  # Full release gate jobs: only on PRs/pushes to master/main or full workflow_dispatch.
+  # Full gate jobs: run on PRs/pushes to master/main (promotion) or full workflow_dispatch.
   linux-clang:
     name: Linux (clang)
     needs: [approve-pr, pr-checks]
@@ -241,6 +330,7 @@ jobs:
       always() &&
       (needs.approve-pr.result == 'success' || needs.approve-pr.result == 'skipped') &&
       needs.pr-checks.result == 'success' &&
+      needs.pr-checks.outputs.code_changed == 'true' &&
       (
         (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')) ||
         (github.event_name == 'pull_request' && (github.base_ref == 'master' || github.base_ref == 'main')) ||
@@ -252,50 +342,23 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Configure team-osp auth (if private)
-        env:
-          SONARLIB_TOKEN: ${{ secrets.SONARLIB_TOKEN }}
-        run: |
-          if [ -n "${SONARLIB_TOKEN:-}" ]; then
-            git config --global url."https://x-access-token:${SONARLIB_TOKEN}@github.com/team-osp/".insteadOf "https://github.com/team-osp/"
-          fi
-
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            ninja-build ccache clang clang-20 libclang-20-dev python3-clang-20 \
-            glslang-tools spirv-tools \
-            libfreetype-dev libgl-dev libegl-dev \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev \
-            libwayland-dev libxkbcommon-dev libdbus-1-dev libudev-dev \
-            libasound2-dev libpulse-dev libpipewire-0.3-dev
-
-      - name: Cache ccache
-        uses: actions/cache@v4
+      - uses: ./.github/actions/setup-sonarlib
         with:
-          path: .ccache
-          key: linux-ci-clang-ccache-${{ github.sha }}
-          restore-keys: |
-            linux-ci-clang-ccache-
+          repo: ${{ needs.pr-checks.outputs.sonarlib_repo }}
+          ref: ${{ needs.pr-checks.outputs.sonarlib_ref }}
+          sha: ${{ needs.pr-checks.outputs.sonarlib_sha }}
+          token: ${{ secrets.SONARLIB_TOKEN }}
 
-      - name: Cache sl_port AST cache
-        uses: actions/cache@v4
+      - uses: ./.github/actions/setup-linux
         with:
-          path: build-ci/sl_port/rewrite/cache
-          key: linux-ci-clang-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
-          restore-keys: |
-            linux-ci-clang-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
-            linux-ci-clang-slport-
+          compiler: clang
+          sonarlib-sha: ${{ needs.pr-checks.outputs.sonarlib_sha }}
+          build-dir: build-ci
+          cache-prefix: ci
 
-      - name: Configure
-        env:
-          CCACHE_DIR: ${{ github.workspace }}/.ccache
-          CCACHE_BASEDIR: ${{ github.workspace }}
-          CCACHE_NOHASHDIR: "true"
-          CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
-          CCACHE_MAXSIZE: 1G
+      - name: Configure & Build
         run: |
+          ccache -z
           cmake -S . -B build-ci -G Ninja \
             -DCMAKE_BUILD_TYPE=RelWithDebInfo \
             -DCMAKE_C_COMPILER=clang \
@@ -303,17 +366,8 @@ jobs:
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-            -DPython3_EXECUTABLE=/usr/bin/python3
-
-      - name: Build
-        env:
-          CCACHE_DIR: ${{ github.workspace }}/.ccache
-          CCACHE_BASEDIR: ${{ github.workspace }}
-          CCACHE_NOHASHDIR: "true"
-          CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
-          CCACHE_MAXSIZE: 1G
-        run: |
-          ccache -z
+            -DPython3_EXECUTABLE=/usr/bin/python3 \
+            -DSONARLIB_DIR="${SONARLIB_DIR}"
           cmake --build build-ci --parallel
           ccache -s
 
@@ -327,6 +381,7 @@ jobs:
       always() &&
       (needs.approve-pr.result == 'success' || needs.approve-pr.result == 'skipped') &&
       needs.pr-checks.result == 'success' &&
+      needs.pr-checks.outputs.code_changed == 'true' &&
       (
         (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')) ||
         (github.event_name == 'pull_request' && (github.base_ref == 'master' || github.base_ref == 'main')) ||
@@ -334,15 +389,6 @@ jobs:
       )
     runs-on: windows-2022
     steps:
-      - name: Exclude build paths from Windows Defender
-        shell: pwsh
-        run: |
-          try {
-            Add-MpPreference -ExclusionPath "${{ github.workspace }}", "C:\msys64", "$env:TEMP"
-          } catch {
-            Write-Host "Defender exclusion skipped: $_"
-          }
-
       - name: Disable autocrlf and force LF line endings before checkout
         shell: pwsh
         run: |
@@ -353,63 +399,25 @@ jobs:
         with:
           submodules: recursive
 
-      - uses: msys2/setup-msys2@v2
+      - uses: ./.github/actions/setup-sonarlib
         with:
-          msystem: CLANG64
-          update: true
-          cache: true
-          install: >-
-            git
-            mingw-w64-clang-x86_64-ccache
-            mingw-w64-clang-x86_64-clang
-            mingw-w64-clang-x86_64-clang-libs
-            mingw-w64-clang-x86_64-cmake
-            mingw-w64-clang-x86_64-ninja
-            mingw-w64-clang-x86_64-python
-            mingw-w64-clang-x86_64-glslang
-            mingw-w64-clang-x86_64-spirv-tools
+          repo: ${{ needs.pr-checks.outputs.sonarlib_repo }}
+          ref: ${{ needs.pr-checks.outputs.sonarlib_ref }}
+          sha: ${{ needs.pr-checks.outputs.sonarlib_sha }}
+          token: ${{ secrets.SONARLIB_TOKEN }}
 
-      - name: Cache ccache
-        uses: actions/cache@v4
+      - uses: ./.github/actions/setup-windows
         with:
-          path: .ccache
-          key: win-ci-ccache-${{ github.sha }}
-          restore-keys: |
-            win-ci-ccache-
+          sonarlib-sha: ${{ needs.pr-checks.outputs.sonarlib_sha }}
+          build-dir: build-ci
+          cache-prefix: ci
 
-      - name: Cache sl_port AST cache
-        uses: actions/cache@v4
-        with:
-          path: build-ci/sl_port/rewrite/cache
-          key: win-ci-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
-          restore-keys: |
-            win-ci-slport-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
-            win-ci-slport-
-
-      - name: Configure team-osp auth (if private)
+      - name: Configure & Build
         shell: msys2 {0}
-        env:
-          SONARLIB_TOKEN: ${{ secrets.SONARLIB_TOKEN }}
         run: |
-          if [ -n "${SONARLIB_TOKEN:-}" ]; then
-            git config --global url."https://x-access-token:${SONARLIB_TOKEN}@github.com/team-osp/".insteadOf "https://github.com/team-osp/"
-          fi
-
-      - name: Configure and build
-        shell: msys2 {0}
-        env:
-          CCACHE_DIR: ${{ github.workspace }}/.ccache
-          CCACHE_BASEDIR: ${{ github.workspace }}
-          CCACHE_NOHASHDIR: "true"
-          CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
-          CCACHE_MAXSIZE: 1G
-        run: |
-          /clang64/bin/python3.exe -c "import pathlib, sys; d = pathlib.Path('decomp/middleware/cri/src/adx/AdxtStart.cpp').read_bytes(); sys.exit(0 if b'\r\n' not in d else 'ERROR: decomp checked out with CRLF')"
-          /clang64/bin/python3.exe -c "import clang.cindex as ci; ci.Index.create(); print('libclang OK')"
           DXC_ARG=()
-          DXC_WIN=$(find "/c/Program Files (x86)/Windows Kits/10/bin" -path "*/x64/dxc.exe" 2>/dev/null | sort -V | tail -n 1 || true)
-          if [ -n "$DXC_WIN" ]; then
-            DXC_ARG=("-DSONAR_DXC_EXECUTABLE=$DXC_WIN")
+          if [ -n "${SONAR_DXC_EXECUTABLE:-}" ]; then
+            DXC_ARG=("-DSONAR_DXC_EXECUTABLE=${SONAR_DXC_EXECUTABLE}")
           fi
           ccache -z
           cmake -S . -B build-ci -G Ninja \
@@ -420,6 +428,7 @@ jobs:
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DPython3_EXECUTABLE=/clang64/bin/python3.exe \
+            -DSONARLIB_DIR="${SONARLIB_DIR}" \
             "${DXC_ARG[@]}"
           cmake --build build-ci --parallel
           ccache -s
@@ -429,47 +438,3 @@ jobs:
       - name: Test
         shell: msys2 {0}
         run: ctest --test-dir build-ci --output-on-failure --parallel --exclude-regex "^preburst_(headers|host64)$"
-
-  macos:
-    name: macOS arm64 (Apple Clang / Metal)
-    # Disabled until macOS build/test issues are resolved.
-    if: false
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Configure team-osp auth (if private)
-        env:
-          SONARLIB_TOKEN: ${{ secrets.SONARLIB_TOKEN }}
-        run: |
-          if [ -n "${SONARLIB_TOKEN:-}" ]; then
-            git config --global url."https://x-access-token:${SONARLIB_TOKEN}@github.com/team-osp/".insteadOf "https://github.com/team-osp/"
-          fi
-
-      - name: Install build dependencies
-        run: brew install llvm@20 ninja glslang spirv-tools freetype
-
-      - name: Setup Python environment with matching LLVM clang bindings
-        run: |
-          LLVM_PREFIX="$(brew --prefix llvm@20)"
-          python3 -m venv .venv-ci
-          .venv-ci/bin/pip install --upgrade pip
-          .venv-ci/bin/pip install "clang==20.*"
-          echo "LIBCLANG_PATH=$LLVM_PREFIX/lib/libclang.dylib" >> "$GITHUB_ENV"
-
-      - name: Configure
-        run: |
-          .venv-ci/bin/python3 -c "import os, clang.cindex as ci; ci.Config.set_library_file(os.environ['LIBCLANG_PATH']); ci.Index.create(); print('libclang OK')"
-          cmake -S . -B build-ci -G Ninja \
-            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-            -DPREBURST_RAYS=OFF \
-            -DPython3_EXECUTABLE="$PWD/.venv-ci/bin/python3"
-
-      - name: Build
-        run: cmake --build build-ci --parallel
-
-      - name: Test
-        run: ctest --test-dir build-ci --output-on-failure --parallel

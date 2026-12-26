@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Setup Windows CLANG64 build environment
+description: Configure Windows Defender exclusions, MSYS2 CLANG64, DXC, and sonarlib-SHA-keyed caches.
+
+inputs:
+  sonarlib-sha:
+    description: 'Resolved sonarlib commit SHA (used in cache keys)'
+    required: true
+  build-dir:
+    description: 'CMake build directory'
+    required: false
+    default: 'build-ci'
+  cache-prefix:
+    description: 'Cache namespace (ci or rel)'
+    required: false
+    default: 'ci'
+
+runs:
+  using: composite
+  steps:
+    - name: Exclude build paths from Windows Defender
+      shell: pwsh
+      run: |
+        try {
+          Add-MpPreference -ExclusionPath "${{ github.workspace }}", "C:\msys64", "$env:TEMP"
+        } catch {
+          Write-Host "Defender exclusion skipped: $_"
+        }
+
+    - uses: msys2/setup-msys2@v2
+      with:
+        msystem: CLANG64
+        update: true
+        cache: true
+        install: >-
+          git
+          mingw-w64-clang-x86_64-ccache
+          mingw-w64-clang-x86_64-clang
+          mingw-w64-clang-x86_64-clang-libs
+          mingw-w64-clang-x86_64-cmake
+          mingw-w64-clang-x86_64-ninja
+          mingw-w64-clang-x86_64-python
+          mingw-w64-clang-x86_64-glslang
+          mingw-w64-clang-x86_64-spirv-tools
+
+    - name: Configure ccache environment and detect DXC
+      id: meta
+      shell: msys2 {0}
+      env:
+        SHA: ${{ inputs.sonarlib-sha }}
+      run: |
+        set -euo pipefail
+        echo "short_sha=${SHA:0:12}" >> "$GITHUB_OUTPUT"
+        BASE_PARENT="$(dirname "$(dirname "$(cygpath -m "${GITHUB_WORKSPACE}")")")"
+        echo "CCACHE_DIR=$(cygpath -m "${GITHUB_WORKSPACE}")/.ccache" >> "$GITHUB_ENV"
+        echo "CCACHE_BASEDIR=${BASE_PARENT}" >> "$GITHUB_ENV"
+        echo "CCACHE_NOHASHDIR=true" >> "$GITHUB_ENV"
+        echo "CCACHE_SLOPPINESS=time_macros,include_file_mtime,include_file_ctime" >> "$GITHUB_ENV"
+        echo "CCACHE_MAXSIZE=1G" >> "$GITHUB_ENV"
+
+        /clang64/bin/python3.exe -c "import pathlib, sys; d = pathlib.Path('decomp/middleware/cri/src/adx/AdxtStart.cpp').read_bytes(); sys.exit(0 if b'\r\n' not in d else 'ERROR: decomp checked out with CRLF')"
+        /clang64/bin/python3.exe -c "import clang.cindex as ci; ci.Index.create(); print('libclang OK')"
+
+        DXC_WIN=$(find "/c/Program Files (x86)/Windows Kits/10/bin" -path "*/x64/dxc.exe" 2>/dev/null | sort -V | tail -n 1 || true)
+        if [ -z "$DXC_WIN" ] && [ -n "${VULKAN_SDK:-}" ]; then
+          VSDK_POSIX=$(cygpath -u "$VULKAN_SDK")
+          if [ -x "$VSDK_POSIX/Bin/dxc.exe" ]; then
+            DXC_WIN="$VSDK_POSIX/Bin/dxc.exe"
+          fi
+        fi
+        if [ -n "$DXC_WIN" ]; then
+          echo "SONAR_DXC_EXECUTABLE=$(cygpath -m "$DXC_WIN")" >> "$GITHUB_ENV"
+        fi
+
+    - name: Cache ccache
+      uses: actions/cache@v4
+      with:
+        path: .ccache
+        key: ccache-v2-win-${{ inputs.cache-prefix }}-${{ steps.meta.outputs.short_sha }}-${{ github.sha }}
+        restore-keys: |
+          ccache-v2-win-${{ inputs.cache-prefix }}-${{ steps.meta.outputs.short_sha }}-
+          ccache-v2-win-${{ inputs.cache-prefix }}-
+
+    - name: Cache sl_port AST cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ inputs.build-dir }}/sl_port/rewrite/cache
+        key: slport-v2-win-${{ inputs.cache-prefix }}-${{ steps.meta.outputs.short_sha }}-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
+        restore-keys: |
+          slport-v2-win-${{ inputs.cache-prefix }}-${{ steps.meta.outputs.short_sha }}-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
+          slport-v2-win-${{ inputs.cache-prefix }}-${{ steps.meta.outputs.short_sha }}-

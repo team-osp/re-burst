@@ -60,39 +60,96 @@ if(PREBURST_RAYS)
 endif()
 
 include(FetchContent)
-# By default, track the latest compatible sonarlib release tag in SONARLIB_COMPAT_SERIES (e.g. v0 -> v0.X.Y)
-# so patch/minor sonarlib releases are picked up automatically without manual pin bumps. Pass SONARLIB_DIR=<path>
-# to build against a local checkout, or SONARLIB_TAG=<tag/sha> to force an exact ref.
-set(SONARLIB_GIT_REPOSITORY "https://github.com/team-osp/sonarlib.git" CACHE STRING "sonarlib Git repository")
-set(SONARLIB_COMPAT_SERIES "v0" CACHE STRING "Compatible sonarlib release tag series (tracks latest matching release)")
-set(SONARLIB_FALLBACK_TAG "v0.4.0" CACHE STRING "Fallback sonarlib tag used when offline")
-set(SONARLIB_TAG "" CACHE STRING "Optional explicit sonarlib tag or commit override (empty: latest in series)")
-option(SONARLIB_ALLOW_PRERELEASE "Allow pre-release tags (-rc.*) when auto-resolving sonarlib" OFF)
-
-if(SONARLIB_DIR)
-    set(_preburst_sonarlib_tag "${SONARLIB_FALLBACK_TAG}")
-elseif(SONARLIB_TAG)
-    set(_preburst_sonarlib_tag "${SONARLIB_TAG}")
-else()
-    set(_resolve_args --repo "${SONARLIB_GIT_REPOSITORY}" --series "${SONARLIB_COMPAT_SERIES}" --fallback "${SONARLIB_FALLBACK_TAG}")
-    if(SONARLIB_ALLOW_PRERELEASE)
-        list(APPEND _resolve_args --allow-prerelease)
-    endif()
-    execute_process(
-        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/resolve_sonarlib_tag.py" ${_resolve_args}
-        OUTPUT_VARIABLE _preburst_sonarlib_tag
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-        RESULT_VARIABLE _resolve_rc)
-    if(NOT _resolve_rc EQUAL 0 OR NOT _preburst_sonarlib_tag)
-        set(_preburst_sonarlib_tag "${SONARLIB_FALLBACK_TAG}")
-    endif()
-    message(STATUS "pre:burst: resolved sonarlib tag ${_preburst_sonarlib_tag} (series ${SONARLIB_COMPAT_SERIES}.*)")
+# Single unified sonarlib resolution (cmake/resolve_sonarlib.py):
+#   1. SONARLIB_DIR=<path> (local checkout or pre-fetched CI directory)
+#   2. SONARLIB_REF=<ref>  (explicit branch, tag, SHA, #PR, or owner/repo@ref override)
+#   3. sonarlib.lock       (immutable release lockfile present only on release tags v*)
+#   4. Branch-paired HEAD  (staging -> sonarlib/staging, master -> sonarlib/master)
+set(SONARLIB_GIT_REPOSITORY "https://github.com/team-osp/sonarlib.git" CACHE STRING "Default sonarlib Git repository")
+set(SONARLIB_REF "" CACHE STRING "Optional explicit sonarlib ref override (branch, tag, SHA, #PR, or owner/repo@ref)")
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/sonarlib.lock")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/sonarlib.lock")
 endif()
 
-FetchContent_Declare(sonarlib
-    GIT_REPOSITORY "${SONARLIB_GIT_REPOSITORY}"
-    GIT_TAG "${_preburst_sonarlib_tag}"
-    EXCLUDE_FROM_ALL)
+if(SONARLIB_DIR)
+    message(STATUS "pre:burst: using local sonarlib checkout at ${SONARLIB_DIR}")
+    FetchContent_Declare(sonarlib
+        GIT_REPOSITORY "${SONARLIB_GIT_REPOSITORY}"
+        GIT_TAG "HEAD"
+        EXCLUDE_FROM_ALL)
+else()
+    set(_resolve_cmd "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/resolve_sonarlib.py"
+        resolve
+        --port-dir "${CMAKE_CURRENT_SOURCE_DIR}"
+        --default-repo "${SONARLIB_GIT_REPOSITORY}"
+        --fallback-checkout "${CMAKE_BINARY_DIR}/_deps/sonarlib-src"
+        --format cmake)
+    if(SONARLIB_REF)
+        list(APPEND _resolve_cmd --ref "${SONARLIB_REF}")
+    endif()
+    execute_process(
+        COMMAND ${_resolve_cmd}
+        OUTPUT_VARIABLE _sonarlib_resolved
+        OUTPUT_STRIP_TRAILING_WHITESPACE
+        RESULT_VARIABLE _resolve_rc)
+    if(NOT _resolve_rc EQUAL 0)
+        message(FATAL_ERROR "pre:burst: failed to resolve sonarlib (pass -DSONARLIB_DIR=<path> for offline/local builds)")
+    endif()
+    set(_preburst_sonarlib_repo "${SONARLIB_GIT_REPOSITORY}")
+    set(_preburst_sonarlib_ref "")
+    set(_preburst_sonarlib_sha "")
+    set(_preburst_sonarlib_source "")
+    set(_preburst_sonarlib_tag "")
+    string(REPLACE "\n" ";" _resolved_lines "${_sonarlib_resolved}")
+    foreach(_line IN LISTS _resolved_lines)
+        if(_line MATCHES "^REPO=(.*)$")
+            set(_preburst_sonarlib_repo "${CMAKE_MATCH_1}")
+        elseif(_line MATCHES "^REF=(.*)$")
+            set(_preburst_sonarlib_ref "${CMAKE_MATCH_1}")
+        elseif(_line MATCHES "^SHA=(.*)$")
+            set(_preburst_sonarlib_sha "${CMAKE_MATCH_1}")
+        elseif(_line MATCHES "^SOURCE=(.*)$")
+            set(_preburst_sonarlib_source "${CMAKE_MATCH_1}")
+        elseif(_line MATCHES "^TAG=(.*)$")
+            set(_preburst_sonarlib_tag "${CMAKE_MATCH_1}")
+        endif()
+    endforeach()
+    if(NOT _preburst_sonarlib_sha)
+        message(FATAL_ERROR "pre:burst: resolve_sonarlib.py returned no commit SHA")
+    endif()
+    string(SUBSTRING "${_preburst_sonarlib_sha}" 0 12 _preburst_sonarlib_short)
+    if(_preburst_sonarlib_tag)
+        message(STATUS "pre:burst: using sonarlib ${_preburst_sonarlib_tag} @ ${_preburst_sonarlib_short} (${_preburst_sonarlib_source})")
+    else()
+        message(STATUS "pre:burst: using sonarlib ${_preburst_sonarlib_ref} @ ${_preburst_sonarlib_short} (${_preburst_sonarlib_source})")
+    endif()
+    if(_preburst_sonarlib_ref MATCHES "^refs/pull/")
+        # FetchContent cannot directly check out an unmerged PR ref by SHA; check it out via resolve_sonarlib.py.
+        execute_process(
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/resolve_sonarlib.py"
+                checkout
+                --repo "${_preburst_sonarlib_repo}"
+                --ref "${_preburst_sonarlib_ref}"
+                --sha "${_preburst_sonarlib_sha}"
+                --dest "${CMAKE_BINARY_DIR}/_deps/sonarlib-pr"
+            OUTPUT_VARIABLE _sonarlib_pr_dir
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            RESULT_VARIABLE _co_rc)
+        if(NOT _co_rc EQUAL 0 OR NOT _sonarlib_pr_dir)
+            message(FATAL_ERROR "pre:burst: failed to check out sonarlib PR ref ${_preburst_sonarlib_ref}")
+        endif()
+        set(FETCHCONTENT_SOURCE_DIR_SONARLIB "${_sonarlib_pr_dir}" CACHE PATH "" FORCE)
+        FetchContent_Declare(sonarlib
+            GIT_REPOSITORY "${_preburst_sonarlib_repo}"
+            GIT_TAG "${_preburst_sonarlib_sha}"
+            EXCLUDE_FROM_ALL)
+    else()
+        FetchContent_Declare(sonarlib
+            GIT_REPOSITORY "${_preburst_sonarlib_repo}"
+            GIT_TAG "${_preburst_sonarlib_sha}"
+            EXCLUDE_FROM_ALL)
+    endif()
+endif()
 FetchContent_MakeAvailable(sonarlib)
 # Where it came from, for the preburst script's commands that run sl_port.
 file(REAL_PATH "${sonarlib_SOURCE_DIR}" PREBURST_SONARLIB_DIR)
@@ -1063,7 +1120,7 @@ set_tests_properties(preburst_adx PROPERTIES TIMEOUT 60)
 add_test(NAME preburst_prs COMMAND preburst_game_test prs)
 add_test(NAME preburst_scene_fixture COMMAND preburst_game_test scene_fixture)
 foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty shadow_map capture_rect
-                       pass_ids hud_anchors particles_unordered project_sdk loading_star_bounds)
+                       pass_ids hud_anchors particles_unordered project_sdk loading_star_bounds status_follower)
     add_test(NAME preburst_view_${check} COMMAND preburst_game_test view_${check})
 endforeach()
 foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable object_owners no_cpu_vertices

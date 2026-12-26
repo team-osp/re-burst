@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Setup Linux build environment
+description: Install Linux build dependencies and restore sonarlib-SHA-keyed ccache and sl_port caches.
+
+inputs:
+  compiler:
+    description: 'Compiler family (gcc or clang)'
+    required: true
+  sonarlib-sha:
+    description: 'Resolved sonarlib commit SHA (used in cache keys)'
+    required: true
+  build-dir:
+    description: 'CMake build directory'
+    required: false
+    default: 'build-ci'
+  cache-prefix:
+    description: 'Cache namespace (ci or rel)'
+    required: false
+    default: 'ci'
+  install-freetype:
+    description: 'Install libfreetype-dev'
+    required: false
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - name: Install Linux build dependencies
+      shell: bash
+      env:
+        COMPILER: ${{ inputs.compiler }}
+        INSTALL_FREETYPE: ${{ inputs.install-freetype }}
+      run: |
+        set -euo pipefail
+        PKGS=(
+          ninja-build ccache clang-20 libclang-20-dev python3-clang-20
+          glslang-tools spirv-tools
+          libgl-dev libegl-dev
+          libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev
+          libwayland-dev libxkbcommon-dev libdbus-1-dev libudev-dev
+          libasound2-dev libpulse-dev libpipewire-0.3-dev
+        )
+        if [ "${COMPILER}" = "clang" ]; then
+          PKGS+=(clang)
+        fi
+        if [ "${INSTALL_FREETYPE}" = "true" ]; then
+          PKGS+=(libfreetype-dev)
+        fi
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends "${PKGS[@]}"
+
+    - name: Compute short sonarlib SHA
+      id: meta
+      shell: bash
+      env:
+        SHA: ${{ inputs.sonarlib-sha }}
+      run: |
+        echo "short_sha=${SHA:0:12}" >> "$GITHUB_OUTPUT"
+        BASE_PARENT="$(dirname "$(dirname "${GITHUB_WORKSPACE}")")"
+        echo "CCACHE_DIR=${GITHUB_WORKSPACE}/.ccache" >> "$GITHUB_ENV"
+        echo "CCACHE_BASEDIR=${BASE_PARENT}" >> "$GITHUB_ENV"
+        echo "CCACHE_NOHASHDIR=true" >> "$GITHUB_ENV"
+        echo "CCACHE_SLOPPINESS=time_macros,include_file_mtime,include_file_ctime" >> "$GITHUB_ENV"
+        echo "CCACHE_MAXSIZE=1G" >> "$GITHUB_ENV"
+
+    - name: Cache ccache
+      uses: actions/cache@v4
+      with:
+        path: .ccache
+        key: ccache-v2-linux-${{ inputs.cache-prefix }}-${{ inputs.compiler }}-${{ steps.meta.outputs.short_sha }}-${{ github.sha }}
+        restore-keys: |
+          ccache-v2-linux-${{ inputs.cache-prefix }}-${{ inputs.compiler }}-${{ steps.meta.outputs.short_sha }}-
+          ccache-v2-linux-${{ inputs.cache-prefix }}-${{ inputs.compiler }}-
+
+    - name: Cache sl_port AST cache
+      uses: actions/cache@v4
+      with:
+        path: ${{ inputs.build-dir }}/sl_port/rewrite/cache
+        key: slport-v2-linux-${{ inputs.cache-prefix }}-${{ inputs.compiler }}-${{ steps.meta.outputs.short_sha }}-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-${{ github.sha }}
+        restore-keys: |
+          slport-v2-linux-${{ inputs.cache-prefix }}-${{ inputs.compiler }}-${{ steps.meta.outputs.short_sha }}-${{ hashFiles('port.toml', 'port.lock', 'CMakeLists.txt') }}-
+          slport-v2-linux-${{ inputs.cache-prefix }}-${{ inputs.compiler }}-${{ steps.meta.outputs.short_sha }}-

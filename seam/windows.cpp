@@ -57,6 +57,8 @@
 #include "pso/ui/window/TWindowMenuIconLine.h"
 #include "pso/ui/window/TWindowMenuInfomation.h"
 #include "pso/ui/window/TWindowMenuMainMenu.h"
+#include "pso/ui/window/TWindowSimpleStatus.h"
+#include "pso/ui/window/TWindowStatus.h"
 #include "pso/ui/window/TWindowSubCustomSelect.h"
 #include "pso/ui/window/TWindowSubStatusDisp.h"
 #include "pso/ui/window/WindowDrawContext.h"
@@ -152,6 +154,13 @@ void note_drew(int slot, const TWindowBase* w, float sx, float sy) {
     ViewportDrew& d = vp_drew[slot];
     if (d.now_count < most)
         d.now[d.now_count++] = {w, w->m_name, sx, sy};
+}
+
+bool is_status_window(const TWindowBase* w) {
+    if (w->m_name == nullptr)
+        return false;
+    return w->m_name == TWindowStatus::class_name || w->m_name == TWindowSimpleStatus::class_name ||
+           std::strcmp(w->m_name, "TWindowStatus") == 0 || std::strcmp(w->m_name, "TWindowSimpleStatus") == 0;
 }
 
 bool is_addition_window(const char* name) {
@@ -677,6 +686,10 @@ extern "C" void preburst_windows_render_viewport(int32_t viewport_index, void* r
     bool has_cursor_menu = has_main_menu;
     const int views = split ? TCameraCtrl::get_camera_view_count() : 1;
     const int cam = split ? TCameraCtrl::get_camera_no() : 0;
+    static const TWindowBase* children[most];
+    static int owner_of[most];
+    static uint32_t order[most];
+    static uint32_t layout_slot[most];
     static sl_panel panels[most];
     static sl_panel_place places[most];
     static float panel_sx[most];
@@ -690,9 +703,43 @@ extern "C" void preburst_windows_render_viewport(int32_t viewport_index, void* r
                 if (is_main_menu_root_window(w))
                     has_main_menu = true;
             }
-            panels[count] = panel_of(w, slot, split, views, cam, panel_sx[count], panel_sy[count]);
+            children[count] = w;
+            owner_of[count] = -1;
             count++;
         }
+    // Status-effect and Photon Blast chain icons (TWindowComCardFollower) are owned by TWindowSimpleStatus::w[0..4]
+    // and sorted before their parent in root->m_down by sort_depth so they render tucked behind its border. Place each
+    // follower immediately after its owning status window in layout order so it inherits the status bar's corner
+    // anchor instead of hijacking the block to top-center, while preserving root->m_down z-order for rendering.
+    for (uint32_t i = 0; i < count; ++i) {
+        if (!is_status_window(children[i]))
+            continue;
+        const auto* status = static_cast<const TWindowSimpleStatus*>(children[i]);
+        for (int k = 0; k < 5; ++k) {
+            if (status->w[k] == nullptr)
+                continue;
+            for (uint32_t j = 0; j < count; ++j)
+                if (j != i && children[j] == status->w[k])
+                    owner_of[j] = static_cast<int>(i);
+        }
+    }
+    uint32_t out = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (owner_of[i] >= 0)
+            continue;
+        layout_slot[i] = out;
+        order[out++] = i;
+        for (uint32_t j = 0; j < count; ++j) {
+            if (owner_of[j] == static_cast<int>(i)) {
+                layout_slot[j] = out;
+                order[out++] = j;
+            }
+        }
+    }
+    for (uint32_t k = 0; k < count; ++k) {
+        const uint32_t i = order[k];
+        panels[k] = panel_of(children[i], slot, split, views, cam, panel_sx[i], panel_sy[i]);
+    }
     const uint32_t slot_bit = 1u << static_cast<unsigned>(slot);
     if (has_cursor_menu)
         g_cursor_menu_mask.fetch_or(slot_bit, std::memory_order_acq_rel);
@@ -724,12 +771,14 @@ extern "C" void preburst_windows_render_viewport(int32_t viewport_index, void* r
         if (child->m_flags & DISALLOW_RENDER)
             continue;
         const TWindowBase* w = static_cast<TWindowBase*>(child);
-        const sl_panel_place* at = laid && index < count ? &places[index] : nullptr;
-        float sx = index < count ? panel_sx[index] : 1.0f;
-        float sy = index < count ? panel_sy[index] : 1.0f;
+        const bool tracked = index < count;
+        const uint32_t place_index = tracked ? layout_slot[index] : 0;
+        const sl_panel_place* at = laid && tracked ? &places[place_index] : nullptr;
+        float sx = tracked ? panel_sx[index] : 1.0f;
+        float sy = tracked ? panel_sy[index] : 1.0f;
         if (has_hover && !hover_hit)
             hover_hit = try_hover_menu_node(child, hp, at, 0);
-        if (at == nullptr || (panels[index].flags & SL_PANEL_ALONE) != 0)
+        if (at == nullptr || (panels[place_index].flags & SL_PANEL_ALONE) != 0)
             preburst_draw_anchor(0);
         else if (at->width > 0.0f && at->height > 0.0f)
             preburst_draw_anchor_place(at);

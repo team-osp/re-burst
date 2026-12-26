@@ -11,7 +11,9 @@ STAGE_DIR="$(mktemp -d)"
 trap 'rm -rf "${STAGE_DIR}"' EXIT
 
 PKG_ROOT="${STAGE_DIR}/preburst-linux-portable"
-mkdir -p "${PKG_ROOT}/userdata/saves" "${PKG_ROOT}/userdata/config" "${PKG_ROOT}/userdata/logs"
+# Do not ship an empty userdata/ directory in the archive so extracting an update
+# over an existing portable folder can never prompt to replace or touch saves.
+mkdir -p "${PKG_ROOT}"
 
 cp "${BUILD_DIR}/preburst_port" "${PKG_ROOT}/preburst_port"
 cp "${BUILD_DIR}/preburst-import" "${PKG_ROOT}/preburst-import"
@@ -49,7 +51,7 @@ Portable Folder Layout:
   preburst-import        One-time disc importer
   preburst.portable      Enables portable mode (do not delete)
   preburst.pkg           Imported game assets (created on first launch)
-  userdata/
+  userdata/              Created on first launch (preserved when extracting updates)
     saves/               Memory card saves
     config/              settings.toml and servers.toml
     logs/                Runtime logs and crash reports

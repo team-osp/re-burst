@@ -17,6 +17,8 @@
 #include "ginja/ScreenQuadDraw.h"
 #include "pso/ui/hud/TLoadingCur.h"
 #include "pso/ui/window/TWindowCtrlMain.h"
+#include "pso/ui/window/TWindowSimpleStatus.h"
+#include "pso/ui/window/TWindowStatus.h"
 #include "pso/ui/window/WindowLayout.h"
 #include "pso/ui/window/WindowLayoutRecord.h"
 #include <dolphin/gx.h>
@@ -32,6 +34,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <vector>
 
 namespace {
@@ -905,4 +908,118 @@ int preburst_check_view_loading_star_bounds() {
     if (failures == 0)
         std::printf("preburst_view_loading_star_bounds: passed\n");
     return failures != 0;
+}
+
+// Status-effect icons (TWindowComCardFollower) are owned by TWindowSimpleStatus::w[0..4] and sorted ahead of their
+// parent in root->m_down by sort_depth so they draw tucked behind its border. Because their center (x = 254..286) sits
+// in the middle third of the 640-wide console frame, passing root->m_down order directly to sl_panel_layout_run lets a
+// status icon hijack the merged status+menu block from top-left to top-center. Verify preburst_windows_render_viewport
+// preserves open/owner order so the status bar, its icons, and the main menu all stay anchored to the top-left corner.
+int preburst_check_view_status_follower() {
+    struct ProbeStatus : public TWindowSimpleStatus {
+        uint8_t recorded_anchor = 0;
+        uint32_t recorded_scale = 0;
+        ProbeStatus(const NJS_POINT2* pos, WindowDescriptor* d) : TWindowSimpleStatus(pos, 0, d) {
+            m_name = TWindowStatus::class_name;
+        }
+        void render() override {
+            recorded_anchor = preburst_screen_state()->anchor;
+            recorded_scale = preburst_screen_state()->ui_scale;
+            draw_2d();
+        }
+    };
+    struct ProbeWindow : public TWindowBase {
+        uint8_t recorded_anchor = 0;
+        uint32_t recorded_scale = 0;
+        ProbeWindow(const NJS_POINT2* pos, WindowDescriptor* d, const char* name) : TWindowBase(d, 0, pos) {
+            m_name = name;
+        }
+        void render() override {
+            recorded_anchor = preburst_screen_state()->anchor;
+            recorded_scale = preburst_screen_state()->ui_scale;
+            draw_2d();
+        }
+    };
+
+    if (!start(16, 9))
+        return 1;
+    whole_screen();
+
+    WindowDescriptor status_desc = {{228.0f, 76.0f}, 70050.0f, nullptr, 0xB29};
+    WindowDescriptor follower_desc = {{32.0f, 28.0f}, 70052.0f, nullptr, 0x82B};
+    WindowDescriptor menu_desc = {{116.0f, 177.0f}, 50030.0f, nullptr, 0x001};
+    const NJS_POINT2 status_pos = {28.0f, 37.0f};
+    const NJS_POINT2 poison_pos = {254.0f, 74.0f};
+    const NJS_POINT2 shifta_pos = {270.0f, 74.0f};
+    const NJS_POINT2 menu_pos = {28.0f, 85.0f};
+
+    TObject root(nullptr);
+    ProbeStatus status(&status_pos, &status_desc);
+    ProbeWindow poison(&poison_pos, &follower_desc, TWindowBase::class_name);
+    ProbeWindow shifta(&shifta_pos, &follower_desc, TWindowBase::class_name);
+    ProbeWindow menu(&menu_pos, &menu_desc, "TWindowMenuIconLine");
+    status.window_flags = 0xB29; // open + HUD (0x20)
+    poison.window_flags = 0x82B; // open + HUD (0x20)
+    shifta.window_flags = 0x82B; // open + HUD (0x20)
+    menu.window_flags = 0x001;   // open + MENU (no 0x20)
+    status.w[1] = &poison;
+    status.w[2] = &shifta;
+
+    auto link_children = [&](std::initializer_list<TObject*> list) {
+        TObject* first = nullptr;
+        TObject* prev = nullptr;
+        for (TObject* obj : list) {
+            obj->m_up = &root;
+            obj->m_next = nullptr;
+            if (first == nullptr) {
+                first = obj;
+                obj->m_prev = obj;
+            } else {
+                prev->m_next = obj;
+                obj->m_prev = prev;
+                first->m_prev = obj;
+            }
+            prev = obj;
+        }
+        root.m_down = first;
+    };
+
+    const main_phase_id saved_phase = main_phase_state.cur;
+    main_phase_state.cur = MAIN_PHASE_OFFLINE_GAME;
+    const uint8_t left_top = static_cast<uint8_t>(SL_ANCHOR_LEFT | SL_ANCHOR_TOP);
+
+    // Frame 1 & 2: poison icon sorted BEFORE TWindowStatus in root->m_down (exact resort_window_order() z-order).
+    link_children({&poison, &status, &menu});
+    for (int f = 0; f < 2; ++f) {
+        preburst_windows_layer(1);
+        preburst_windows_render_viewport(0, &root);
+        preburst_windows_layer(0);
+        (void)end_frame();
+        CHECK(status.recorded_anchor == left_top);
+        CHECK(poison.recorded_anchor == left_top);
+        CHECK(menu.recorded_anchor == left_top);
+    }
+
+    // Frame 3: second status icon (Shifta) added even further ahead of poison & status in root->m_down.
+    link_children({&shifta, &poison, &status, &menu});
+    preburst_windows_layer(1);
+    preburst_windows_render_viewport(0, &root);
+    preburst_windows_layer(0);
+    (void)end_frame();
+    CHECK(status.recorded_anchor == left_top);
+    CHECK(poison.recorded_anchor == left_top);
+    CHECK(shifta.recorded_anchor == left_top);
+    CHECK(menu.recorded_anchor == left_top);
+
+    // Detach stack objects cleanly before destruction.
+    main_phase_state.cur = saved_phase;
+    status.w[1] = nullptr;
+    status.w[2] = nullptr;
+    root.m_down = nullptr;
+    for (TObject* obj : std::initializer_list<TObject*>{&status, &poison, &shifta, &menu}) {
+        obj->m_up = nullptr;
+        obj->m_prev = obj;
+        obj->m_next = nullptr;
+    }
+    return finish("view_status_follower");
 }

@@ -33,8 +33,12 @@ Linux only:
 
 Each choice stays until it is changed. `test` and `gate` take the same options.
 
-`SONARLIB_DIR=<checkout>` builds against that sonarlib checkout instead of the pinned commit. `gate` requires that
-checkout to be at the pinned commit, with no changes.
+`SONARLIB_DIR=<checkout>` builds against a local sonarlib checkout instead of fetching one. Without `SONARLIB_DIR`,
+CMake resolves sonarlib through `cmake/resolve_sonarlib.py`: explicit `-DSONARLIB_REF=<ref>` (branch, tag, commit SHA,
+`#PR`, or `owner/repo@ref`), then `sonarlib.lock` (present only on tagged releases `v*`), then the paired branch
+(`staging` tracks `sonarlib/staging`; `master` tracks `sonarlib/master`). `gate` requires `SONARLIB_DIR` to be a clean
+git checkout (and to match `sonarlib.lock` on a tagged release). `./preburst release <vX.Y.Z> [--push]` creates a
+locked release tag commit off `master` without modifying `master`.
 
 `./preburst pgo` makes the profile-guided build in `build-pgo/` (`--clang`: `build-pgo-clang/`), with sonarlib's
 `SONAR_PROFILE`, as Animal Crossing's port does. It builds a port that counts its branches and calls, trains it with
