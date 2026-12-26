@@ -6,62 +6,156 @@ on:
     tags:
       - 'v*'
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag to cut and publish (e.g. v0.3.0; leave empty for a dry-run artifact build)'
+        required: false
+        default: ''
+        type: string
+      sonarlib_ref:
+        description: 'Optional sonarlib ref to lock (branch, tag, or SHA; empty: sonarlib/master HEAD)'
+        required: false
+        default: ''
+        type: string
 
 permissions:
   contents: write
 
 jobs:
+  # Resolves sonarlib once for the entire release run.
+  # - Tag push (v*): requires immutable sonarlib.lock on the tagged commit (fail fast if missing).
+  # - workflow_dispatch with release_tag: creates a locked release tag commit off HEAD (leaving master unlocked) and pushes only the tag.
+  # - workflow_dispatch without release_tag: dry-run build against resolved sonarlib without publishing.
+  prepare:
+    name: Prepare & Lock sonarlib
+    runs-on: ubuntu-24.04
+    outputs:
+      checkout_ref: ${{ steps.prep.outputs.checkout_ref }}
+      release_tag: ${{ steps.prep.outputs.release_tag }}
+      publish: ${{ steps.prep.outputs.publish }}
+      sonarlib_repo: ${{ steps.prep.outputs.sonarlib_repo }}
+      sonarlib_repo_slug: ${{ steps.prep.outputs.sonarlib_repo_slug }}
+      sonarlib_ref: ${{ steps.prep.outputs.sonarlib_ref }}
+      sonarlib_sha: ${{ steps.prep.outputs.sonarlib_sha }}
+      sonarlib_short_sha: ${{ steps.prep.outputs.sonarlib_short_sha }}
+      sonarlib_tag: ${{ steps.prep.outputs.sonarlib_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Resolve or lock sonarlib
+        id: prep
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          GITHUB_SHA_VAL: ${{ github.sha }}
+          INPUT_TAG: ${{ inputs.release_tag }}
+          INPUT_SONARLIB_REF: ${{ inputs.sonarlib_ref }}
+          SONARLIB_TOKEN: ${{ secrets.SONARLIB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          if [ "${EVENT_NAME}" = "push" ]; then
+            OUT="$(python3 cmake/resolve_sonarlib.py resolve \
+              --port-dir . \
+              --require-lock \
+              --token-env SONARLIB_TOKEN \
+              --format github-output)"
+            echo "${OUT}" | tee -a "$GITHUB_OUTPUT"
+            echo "checkout_ref=${GITHUB_SHA_VAL}" >> "$GITHUB_OUTPUT"
+            echo "release_tag=${REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          elif [ -n "${INPUT_TAG}" ]; then
+            if ! [[ "${INPUT_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+              echo "ERROR: release_tag must match vX.Y.Z or vX.Y.Z-rc.N (got '${INPUT_TAG}')" >&2
+              exit 1
+            fi
+            if [ -n "$(git ls-remote --tags origin "refs/tags/${INPUT_TAG}")" ]; then
+              echo "ERROR: tag '${INPUT_TAG}' already exists on origin" >&2
+              exit 1
+            fi
+
+            OUT="$(python3 cmake/resolve_sonarlib.py resolve \
+              --port-dir . \
+              --branch master \
+              --ref "${INPUT_SONARLIB_REF:-}" \
+              --detect-tag \
+              --token-env SONARLIB_TOKEN \
+              --format github-output)"
+            echo "${OUT}" | tee -a "$GITHUB_OUTPUT"
+
+            REPO="$(echo "${OUT}" | sed -n 's/^sonarlib_repo=//p')"
+            SHA="$(echo "${OUT}" | sed -n 's/^sonarlib_sha=//p')"
+            SHORT_SHA="$(echo "${OUT}" | sed -n 's/^sonarlib_short_sha=//p')"
+            STAG="$(echo "${OUT}" | sed -n 's/^sonarlib_tag=//p')"
+
+            {
+              echo "# SPDX-License-Identifier: GPL-3.0-or-later"
+              echo "# Immutable sonarlib lockfile (present ONLY on release tags v*; never on staging/master)."
+              echo "SONARLIB_GIT_REPOSITORY=${REPO}"
+              echo "SONARLIB_COMMIT=${SHA}"
+              if [ -n "${STAG}" ]; then
+                echo "SONARLIB_TAG=${STAG}"
+              fi
+            } > sonarlib.lock
+
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git checkout --detach HEAD
+            git add sonarlib.lock
+            LABEL="${SHORT_SHA}"
+            if [ -n "${STAG}" ]; then
+              LABEL="${STAG} @ ${SHORT_SHA}"
+            fi
+            git commit -m "Release ${INPUT_TAG} (lock sonarlib @ ${LABEL})"
+            TAG_COMMIT="$(git rev-parse HEAD)"
+            git tag -a "${INPUT_TAG}" "${TAG_COMMIT}" -m "Release ${INPUT_TAG} (sonarlib @ ${LABEL})"
+            git push origin "refs/tags/${INPUT_TAG}"
+
+            echo "checkout_ref=${TAG_COMMIT}" >> "$GITHUB_OUTPUT"
+            echo "release_tag=${INPUT_TAG}" >> "$GITHUB_OUTPUT"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            OUT="$(python3 cmake/resolve_sonarlib.py resolve \
+              --port-dir . \
+              --branch "${REF_NAME}" \
+              --ref "${INPUT_SONARLIB_REF:-}" \
+              --detect-tag \
+              --token-env SONARLIB_TOKEN \
+              --format github-output)"
+            echo "${OUT}" | tee -a "$GITHUB_OUTPUT"
+            echo "checkout_ref=${GITHUB_SHA_VAL}" >> "$GITHUB_OUTPUT"
+            echo "release_tag=" >> "$GITHUB_OUTPUT"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
   linux-local:
     name: Linux x86_64 Local (.tar.gz)
+    needs: [prepare]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.prepare.outputs.checkout_ref }}
           submodules: recursive
 
-      - name: Configure team-osp auth (if private)
-        env:
-          SONARLIB_TOKEN: ${{ secrets.SONARLIB_TOKEN }}
-        run: |
-          if [ -n "${SONARLIB_TOKEN:-}" ]; then
-            git config --global url."https://x-access-token:${SONARLIB_TOKEN}@github.com/team-osp/".insteadOf "https://github.com/team-osp/"
-          fi
-
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            ninja-build ccache clang-20 libclang-20-dev python3-clang-20 \
-            glslang-tools spirv-tools \
-            libgl-dev libegl-dev \
-            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxtst-dev \
-            libwayland-dev libxkbcommon-dev libdbus-1-dev libudev-dev \
-            libasound2-dev libpulse-dev libpipewire-0.3-dev
-
-      - name: Cache ccache
-        uses: actions/cache@v4
+      - uses: ./.github/actions/setup-sonarlib
         with:
-          path: .ccache
-          key: linux-rel-ccache-${{ github.sha }}
-          restore-keys: |
-            linux-rel-ccache-
+          repo: ${{ needs.prepare.outputs.sonarlib_repo }}
+          ref: ${{ needs.prepare.outputs.sonarlib_ref }}
+          sha: ${{ needs.prepare.outputs.sonarlib_sha }}
+          token: ${{ secrets.SONARLIB_TOKEN }}
 
-      - name: Cache sl_port AST cache
-        uses: actions/cache@v4
+      - uses: ./.github/actions/setup-linux
         with:
-          path: build-rel/sl_port/rewrite/cache
-          key: linux-rel-slport-${{ hashFiles('port.toml', 'port.lock', 'sonarlib.pin', 'CMakeLists.txt') }}-${{ github.sha }}
-          restore-keys: |
-            linux-rel-slport-${{ hashFiles('port.toml', 'port.lock', 'sonarlib.pin', 'CMakeLists.txt') }}-
-            linux-rel-slport-
+          compiler: gcc
+          sonarlib-sha: ${{ needs.prepare.outputs.sonarlib_sha }}
+          build-dir: build-rel
+          cache-prefix: rel
+          install-freetype: 'false'
 
       - name: Configure and build
-        env:
-          CCACHE_DIR: ${{ github.workspace }}/.ccache
-          CCACHE_BASEDIR: ${{ github.workspace }}
-          CCACHE_NOHASHDIR: "true"
-          CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
-          CCACHE_MAXSIZE: 1G
         run: |
           ccache -z
           cmake -S . -B build-rel -G Ninja \
@@ -71,7 +165,8 @@ jobs:
             -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
             -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON \
             -DPREBURST_RAYS=ON \
-            -DPython3_EXECUTABLE=/usr/bin/python3
+            -DPython3_EXECUTABLE=/usr/bin/python3 \
+            -DSONARLIB_DIR="${SONARLIB_DIR}"
           cmake --build build-rel --parallel
           ccache -s
 
@@ -90,35 +185,20 @@ jobs:
 
   linux-flatpak:
     name: Linux x86_64 Flatpak (.flatpak)
+    needs: [prepare]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.prepare.outputs.checkout_ref }}
           submodules: recursive
 
-      - name: Pre-fetch pinned sonarlib
-        env:
-          SONARLIB_TOKEN: ${{ secrets.SONARLIB_TOKEN }}
-        run: |
-          set -euo pipefail
-          # shellcheck disable=SC1091
-          source ./sonarlib.pin
-          REPO="${SONARLIB_GIT_REPOSITORY}"
-          if [ -n "${SONARLIB_TOKEN:-}" ]; then
-            REPO="${REPO/https:\/\/github.com\//https:\/\/x-access-token:${SONARLIB_TOKEN}@github.com\/}"
-          fi
-          mkdir -p flatpak-sonarlib
-          git -C flatpak-sonarlib init
-          if ! git -C flatpak-sonarlib fetch --depth 1 "$REPO" "${SONARLIB_COMMIT}"; then
-            git -C flatpak-sonarlib fetch --depth 1 "$REPO" "refs/tags/${SONARLIB_TAG}"
-          fi
-          git -C flatpak-sonarlib checkout "${SONARLIB_COMMIT}"
-          ACTUAL=$(git -C flatpak-sonarlib rev-parse HEAD)
-          if [ "$ACTUAL" != "${SONARLIB_COMMIT}" ]; then
-            echo "ERROR: fetched sonarlib HEAD ($ACTUAL) != sonarlib.pin (${SONARLIB_COMMIT})" >&2
-            exit 1
-          fi
-          rm -rf flatpak-sonarlib/.git
+      - uses: ./.github/actions/setup-sonarlib
+        with:
+          repo: ${{ needs.prepare.outputs.sonarlib_repo }}
+          ref: ${{ needs.prepare.outputs.sonarlib_ref }}
+          sha: ${{ needs.prepare.outputs.sonarlib_sha }}
+          token: ${{ secrets.SONARLIB_TOKEN }}
 
       - name: Install Flatpak and runtime
         run: |
@@ -139,17 +219,9 @@ jobs:
 
   windows:
     name: Windows x64 Local (.zip) & Installer (.exe)
+    needs: [prepare]
     runs-on: windows-2022
     steps:
-      - name: Exclude build paths from Windows Defender
-        shell: pwsh
-        run: |
-          try {
-            Add-MpPreference -ExclusionPath "${{ github.workspace }}", "C:\msys64", "$env:TEMP"
-          } catch {
-            Write-Host "Defender exclusion skipped: $_"
-          }
-
       - name: Disable autocrlf and force LF line endings before checkout
         shell: pwsh
         run: |
@@ -158,66 +230,28 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.prepare.outputs.checkout_ref }}
           submodules: recursive
 
-      - uses: msys2/setup-msys2@v2
+      - uses: ./.github/actions/setup-sonarlib
         with:
-          msystem: CLANG64
-          update: true
-          cache: true
-          install: >-
-            git
-            mingw-w64-clang-x86_64-ccache
-            mingw-w64-clang-x86_64-clang
-            mingw-w64-clang-x86_64-clang-libs
-            mingw-w64-clang-x86_64-cmake
-            mingw-w64-clang-x86_64-ninja
-            mingw-w64-clang-x86_64-python
-            mingw-w64-clang-x86_64-glslang
-            mingw-w64-clang-x86_64-spirv-tools
+          repo: ${{ needs.prepare.outputs.sonarlib_repo }}
+          ref: ${{ needs.prepare.outputs.sonarlib_ref }}
+          sha: ${{ needs.prepare.outputs.sonarlib_sha }}
+          token: ${{ secrets.SONARLIB_TOKEN }}
 
-      - name: Cache ccache
-        uses: actions/cache@v4
+      - uses: ./.github/actions/setup-windows
         with:
-          path: .ccache
-          key: win-rel-ccache-${{ github.sha }}
-          restore-keys: |
-            win-rel-ccache-
-
-      - name: Cache sl_port AST cache
-        uses: actions/cache@v4
-        with:
-          path: build-rel/sl_port/rewrite/cache
-          key: win-rel-slport-${{ hashFiles('port.toml', 'port.lock', 'sonarlib.pin', 'CMakeLists.txt') }}-${{ github.sha }}
-          restore-keys: |
-            win-rel-slport-${{ hashFiles('port.toml', 'port.lock', 'sonarlib.pin', 'CMakeLists.txt') }}-
-            win-rel-slport-
+          sonarlib-sha: ${{ needs.prepare.outputs.sonarlib_sha }}
+          build-dir: build-rel
+          cache-prefix: rel
 
       - name: Configure, build, and test (CLANG64)
         shell: msys2 {0}
-        env:
-          SONARLIB_TOKEN: ${{ secrets.SONARLIB_TOKEN }}
-          CCACHE_DIR: ${{ github.workspace }}/.ccache
-          CCACHE_BASEDIR: ${{ github.workspace }}
-          CCACHE_NOHASHDIR: "true"
-          CCACHE_SLOPPINESS: time_macros,include_file_mtime,include_file_ctime
-          CCACHE_MAXSIZE: 1G
         run: |
-          if [ -n "${SONARLIB_TOKEN:-}" ]; then
-            git config --global url."https://x-access-token:${SONARLIB_TOKEN}@github.com/team-osp/".insteadOf "https://github.com/team-osp/"
-          fi
-          /clang64/bin/python3.exe -c "import pathlib, sys; d = pathlib.Path('decomp/middleware/cri/src/adx/AdxtStart.cpp').read_bytes(); sys.exit(0 if b'\r\n' not in d else 'ERROR: decomp checked out with CRLF')"
-          /clang64/bin/python3.exe -c "import clang.cindex as ci; ci.Index.create(); print('libclang OK')"
           DXC_ARG=()
-          DXC_WIN=$(find "/c/Program Files (x86)/Windows Kits/10/bin" -path "*/x64/dxc.exe" 2>/dev/null | sort -V | tail -n 1 || true)
-          if [ -z "$DXC_WIN" ] && [ -n "${VULKAN_SDK:-}" ]; then
-            VSDK_POSIX=$(cygpath -u "$VULKAN_SDK")
-            if [ -x "$VSDK_POSIX/Bin/dxc.exe" ]; then
-              DXC_WIN="$VSDK_POSIX/Bin/dxc.exe"
-            fi
-          fi
-          if [ -n "$DXC_WIN" ]; then
-            DXC_ARG=("-DSONAR_DXC_EXECUTABLE=$(cygpath -m "$DXC_WIN")")
+          if [ -n "${SONAR_DXC_EXECUTABLE:-}" ]; then
+            DXC_ARG=("-DSONAR_DXC_EXECUTABLE=${SONAR_DXC_EXECUTABLE}")
           fi
           ccache -z
           cmake -S . -B build-rel -G Ninja \
@@ -230,6 +264,7 @@ jobs:
             -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON \
             -DPREBURST_RAYS=ON \
             -DPython3_EXECUTABLE=/clang64/bin/python3.exe \
+            -DSONARLIB_DIR="${SONARLIB_DIR}" \
             "${DXC_ARG[@]}"
           cmake --build build-rel --parallel
           ccache -s
@@ -244,12 +279,14 @@ jobs:
 
       - name: Build Windows Inno Setup installer
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
         run: |
           if (-not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
             choco install -y innosetup
           }
-          $ver = "${{ github.ref_name }}" -replace '^v', ''
-          if (-not $ver -or ($ver -eq "${{ github.ref_name }}" -and $ver -notmatch '^\d+\.\d+')) {
+          $ver = "$env:RELEASE_TAG" -replace '^v', ''
+          if (-not $ver -or $ver -notmatch '^\d+\.\d+') {
             $ver = "0.1.0"
           }
           $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
@@ -269,67 +306,9 @@ jobs:
             dist/preburst-windows-x64-local.zip
             dist/preburst-windows-x64-setup.exe
 
-  macos:
-    name: macOS arm64 (.dmg)
-    # Disabled until macOS build/test issues are resolved.
-    if: false
-    runs-on: macos-15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          submodules: recursive
-
-      - name: Configure team-osp auth (if private)
-        env:
-          SONARLIB_TOKEN: ${{ secrets.SONARLIB_TOKEN }}
-        run: |
-          if [ -n "${SONARLIB_TOKEN:-}" ]; then
-            git config --global url."https://x-access-token:${SONARLIB_TOKEN}@github.com/team-osp/".insteadOf "https://github.com/team-osp/"
-          fi
-
-      - name: Install build dependencies
-        run: brew install llvm@20 ninja glslang spirv-tools
-
-      - name: Setup Python environment with matching LLVM clang bindings
-        run: |
-          LLVM_PREFIX="$(brew --prefix llvm@20)"
-          python3 -m venv .venv-rel
-          .venv-rel/bin/pip install --upgrade pip
-          .venv-rel/bin/pip install "clang==20.*"
-          echo "LIBCLANG_PATH=$LLVM_PREFIX/lib/libclang.dylib" >> "$GITHUB_ENV"
-
-      - name: Configure and build
-        run: |
-          .venv-rel/bin/python3 -c "import os, clang.cindex as ci; ci.Config.set_library_file(os.environ['LIBCLANG_PATH']); ci.Index.create(); print('libclang OK')"
-          cmake -S . -B build-rel -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-            -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON \
-            -DPREBURST_RAYS=OFF \
-            -DPython3_EXECUTABLE="$PWD/.venv-rel/bin/python3"
-          cmake --build build-rel --parallel
-
-      - name: Run unit tests
-        run: ctest --test-dir build-rel --output-on-failure --parallel
-
-      - name: Package macOS DMG
-        run: |
-          VER="${GITHUB_REF_NAME#v}"
-          case "$VER" in
-            [0-9]*.[0-9]*) ;;
-            *) VER="0.1.0" ;;
-          esac
-          chmod +x packaging/macos/package_macos.sh
-          ./packaging/macos/package_macos.sh build-rel dist/preburst-macos-arm64.dmg "$VER"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dist-macos
-          path: dist/preburst-macos-arm64.dmg
-
   release:
     name: Publish Release
-    needs: [linux-local, linux-flatpak, windows]
+    needs: [prepare, linux-local, linux-flatpak, windows]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
@@ -343,25 +322,39 @@ jobs:
           sha256sum preburst-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Detect pre-release tag
-        id: tag
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Prepare release metadata
+        id: meta
+        if: needs.prepare.outputs.publish == 'true'
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.release_tag }}
+          SONARLIB_SLUG: ${{ needs.prepare.outputs.sonarlib_repo_slug }}
+          SONARLIB_SHA: ${{ needs.prepare.outputs.sonarlib_sha }}
+          SONARLIB_SHORT_SHA: ${{ needs.prepare.outputs.sonarlib_short_sha }}
+          SONARLIB_TAG: ${{ needs.prepare.outputs.sonarlib_tag }}
         run: |
-          if [[ "${{ github.ref_name }}" == *-* ]]; then
+          if [[ "${RELEASE_TAG}" == *-* ]]; then
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
           else
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
           fi
+          if [ -n "${SONARLIB_TAG}" ]; then
+            echo "sonarlib_label=${SONARLIB_SLUG} ${SONARLIB_TAG} (${SONARLIB_SHORT_SHA})" >> "$GITHUB_OUTPUT"
+          else
+            echo "sonarlib_label=${SONARLIB_SLUG} @ ${SONARLIB_SHORT_SHA} (${SONARLIB_SHA})" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Upload Release Assets
-        if: startsWith(github.ref, 'refs/tags/')
+        if: needs.prepare.outputs.publish == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          prerelease: ${{ steps.tag.outputs.prerelease == 'true' }}
+          tag_name: ${{ needs.prepare.outputs.release_tag }}
+          prerelease: ${{ steps.meta.outputs.prerelease == 'true' }}
           generate_release_notes: true
           files: artifacts/*
           body: |
-            ## pre:burst ${{ github.ref_name }}
+            ## pre:burst ${{ needs.prepare.outputs.release_tag }}
+
+            Built against `${{ steps.meta.outputs.sonarlib_label }}` (locked in `sonarlib.lock`).
 
             All builds require your own unmodified USA GameCube disc image of **Phantasy Star Online Episode I & II Plus (`GPOE8P`, revision 2)**.
 
@@ -371,8 +364,8 @@ jobs:
             - **Windows Local (`preburst-windows-x64-local.zip`)**: Extract and run `preburst_port.exe`. Prompts for your ISO/GCM on first launch. Saves live in `userdata\saves\` beside the executable.
             - **Windows Installer (`preburst-windows-x64-setup.exe`)**: Optionally asks for your ISO/GCM during installation (writes `preburst.pkg` to `%LOCALAPPDATA%\reburst\preburst\`, deleted on uninstall). Saves & settings live in `%APPDATA%\reburst\preburst\` and are preserved on uninstall.
 
-      - name: Upload combined bundle (workflow_dispatch)
-        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+      - name: Upload combined bundle (dry-run workflow_dispatch)
+        if: needs.prepare.outputs.publish != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: preburst-all-artifacts

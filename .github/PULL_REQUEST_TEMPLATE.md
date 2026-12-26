@@ -4,7 +4,11 @@
 
 ## Related Issues
 
-<!-- Link related issues (e.g., Fixes #123, Related to team-osp/sonarlib#4). -->
+<!-- Link related issues (e.g., Fixes #123). -->
+<!-- If this PR depends on an unmerged sonarlib PR or branch, uncomment ONE line below so CI builds against it:
+Depends-on: team-osp/sonarlib#123
+sonarlib: owner/sonarlib@branch-name
+-->
 
 ## Target Branch
 

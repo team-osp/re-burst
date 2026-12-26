@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Setup sonarlib checkout
+description: Check out the resolved sonarlib commit into runner.temp and export SONARLIB_DIR.
+
+inputs:
+  repo:
+    description: 'sonarlib Git repository URL'
+    required: true
+  ref:
+    description: 'Resolved Git ref (branch, tag, refs/pull/N/head, or SHA)'
+    required: true
+  sha:
+    description: 'Exact 40-char sonarlib commit SHA'
+    required: true
+  token:
+    description: 'Optional auth token if sonarlib is private'
+    required: false
+    default: ''
+  dest:
+    description: 'Destination directory (outside workspace by default)'
+    required: false
+    default: ''
+
+outputs:
+  dir:
+    description: 'POSIX-normalized path to the sonarlib checkout'
+    value: ${{ steps.checkout.outputs.dir }}
+
+runs:
+  using: composite
+  steps:
+    - name: Checkout resolved sonarlib
+      id: checkout
+      shell: bash
+      env:
+        SONARLIB_TOKEN: ${{ inputs.token }}
+        SONARLIB_REPO: ${{ inputs.repo }}
+        SONARLIB_REF: ${{ inputs.ref }}
+        SONARLIB_SHA: ${{ inputs.sha }}
+        SONARLIB_DEST: ${{ inputs.dest }}
+      run: |
+        set -euo pipefail
+        DEST="${SONARLIB_DEST:-${RUNNER_TEMP}/sonarlib}"
+        PY=""
+        for cand in python3 python; do
+          if command -v "$cand" >/dev/null 2>&1 && "$cand" -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 10) else 1)" 2>/dev/null; then
+            PY="$cand"
+            break
+          fi
+        done
+        if [ -z "$PY" ]; then
+          echo "ERROR: Python 3.10+ not found on PATH" >&2
+          exit 1
+        fi
+        SONAR_PATH="$("$PY" cmake/resolve_sonarlib.py checkout \
+          --repo "${SONARLIB_REPO}" \
+          --ref "${SONARLIB_REF}" \
+          --sha "${SONARLIB_SHA}" \
+          --dest "${DEST}" \
+          --token-env SONARLIB_TOKEN)"
+        echo "dir=${SONAR_PATH}" >> "$GITHUB_OUTPUT"
+        echo "SONARLIB_DIR=${SONAR_PATH}" >> "$GITHUB_ENV"

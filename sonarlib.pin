@@ -1,6 +1,0 @@
-# SPDX-License-Identifier: GPL-3.0-or-later
-# Pinned sonarlib release for reproducible builds across local dev, CI, and releases.
-# Override with SONARLIB_DIR=<checkout>, -DSONARLIB_TAG=<tag-or-sha>, or -DSONARLIB_TRACK_LATEST=ON.
-SONARLIB_GIT_REPOSITORY=https://github.com/team-osp/sonarlib.git
-SONARLIB_TAG=v0.4.1
-SONARLIB_COMMIT=6822f1fb54ac7c6d418df0d00670cc657f5d55c1

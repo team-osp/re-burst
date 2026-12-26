@@ -44,7 +44,10 @@ usage: ./preburst <command> [arguments]
                                  instead of failing (preburst-import --help); --clang builds preburst-import with Clang
   gate [<option>...]             the gate every change passes, and update runs: test by the default compiler,
                                  then by Clang, with test's options (--jobs <n>); with SONARLIB_DIR, that checkout must
-                                 be the pinned commit, clean
+                                 be clean (and match sonarlib.lock on a tagged release)
+  release <vX.Y.Z> [--sonarlib <ref>] [--push]
+                                 creates a locked release tag commit off HEAD (writing sonarlib.lock without touching
+                                 the current branch or working tree) and optionally pushes the tag
   sanitize                       builds by Clang with AddressSanitizer and UndefinedBehaviorSanitizer, in
                                  build-asan/, and runs each test on it, going on past each report; writes one line
                                  per site and check to build-asan/sanitize.txt (tests/sanitize.py)
@@ -391,8 +394,9 @@ def sonarlib():
     except OSError:
         recorded = None
     tool = want / "tools" / "port" / "sl_port.py"
+    lock_file = TOP / "sonarlib.lock"
     if recorded is None or not same_path(recorded, want) or newer(TOP / "CMakeLists.txt", used) \
-            or newer(TOP / "sonarlib.pin", used):
+            or (lock_file.is_file() and newer(lock_file, used)):
         configured = Build().configure(required=False)
         if not configured and tool.is_file():
             say(f"configuring failed (above); running sl_port from {want} as it is")
@@ -401,23 +405,23 @@ def sonarlib():
     return want
 
 
-def read_sonarlib_pin():
-    """Reads SONARLIB_COMMIT and SONARLIB_TAG from sonarlib.pin."""
-    pin = {}
-    pin_file = TOP / "sonarlib.pin"
-    if not pin_file.is_file():
-        die("missing sonarlib.pin")
-    for line in pin_file.read_text(encoding="utf-8").splitlines():
+def read_sonarlib_lock():
+    """Reads SONARLIB_COMMIT and optional SONARLIB_TAG from sonarlib.lock if present, else returns None."""
+    lock_file = TOP / "sonarlib.lock"
+    if not lock_file.is_file():
+        return None
+    lock = {}
+    for line in lock_file.read_text(encoding="utf-8").splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, value = line.split("=", 1)
-        pin[key.strip()] = value.strip()
-    return pin
+        lock[key.strip()] = value.strip()
+    return lock
 
 
 def pinned_sonarlib():
-    """The gate's check that SONARLIB_DIR, when set, is a clean git checkout at sonarlib.pin's commit."""
+    """The gate's check that SONARLIB_DIR, when set, is a clean git checkout (and matches sonarlib.lock on tags)."""
     given = os.environ.get("SONARLIB_DIR")
     if not given:
         return
@@ -427,12 +431,119 @@ def pinned_sonarlib():
         die(f"SONARLIB_DIR={given} is not a git checkout")
     if output(["git", "-C", checkout, "status", "--porcelain", "--untracked-files=no"]) != "":
         die("SONARLIB_DIR has changes not committed: commit them before running gate")
-    pin = read_sonarlib_pin()
-    expected = pin.get("SONARLIB_COMMIT", "")
-    if expected and head != expected:
-        die(f"SONARLIB_DIR is at {head[:10]}, but sonarlib.pin pins {expected[:10]} ({pin.get('SONARLIB_TAG', '')}); "
-            "update sonarlib.pin or check out the pinned commit before running gate")
-    say(f"gating against clean SONARLIB_DIR checkout at {head[:10]} ({pin.get('SONARLIB_TAG', 'pinned')})")
+    lock = read_sonarlib_lock()
+    if lock is not None:
+        expected = lock.get("SONARLIB_COMMIT", "")
+        if expected and head != expected:
+            die(f"SONARLIB_DIR is at {head[:10]}, but sonarlib.lock locks {expected[:10]} ({lock.get('SONARLIB_TAG', '')}); "
+                "check out the locked commit before running gate on a release tag")
+        say(f"gating against clean SONARLIB_DIR checkout at {head[:10]} (locked: {lock.get('SONARLIB_TAG') or 'release'})")
+    else:
+        branch = output(["git", "-C", checkout, "rev-parse", "--abbrev-ref", "HEAD"]) or "detached"
+        say(f"gating against clean SONARLIB_DIR checkout at {head[:10]} ({branch})")
+
+
+def cut_release(arguments):
+    """Creates a locked release tag commit off HEAD containing sonarlib.lock without touching the current branch."""
+    import tempfile
+
+    tag = None
+    sonarlib_ref = ""
+    push = False
+    i = 0
+    while i < len(arguments):
+        arg = arguments[i]
+        if arg == "--push":
+            push = True
+            i += 1
+        elif arg == "--sonarlib":
+            if i + 1 >= len(arguments):
+                die("--sonarlib takes a ref (branch, tag, SHA, or owner/repo@ref)")
+            sonarlib_ref = arguments[i + 1]
+            i += 2
+        elif arg.startswith("-"):
+            die(f"unknown option {arg} (usage: ./preburst release <vX.Y.Z> [--sonarlib <ref>] [--push])")
+        elif tag is None:
+            tag = arg
+            i += 1
+        else:
+            die("release takes one tag: ./preburst release <vX.Y.Z> [--sonarlib <ref>] [--push]")
+
+    if not tag or not re.fullmatch(r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?", tag):
+        die("release tag must match vX.Y.Z or vX.Y.Z-rc.N (e.g. ./preburst release v0.3.0)")
+
+    if output(["git", "-C", TOP, "status", "--porcelain", "--untracked-files=no"]) != "":
+        die("working tree has uncommitted changes; commit or stash them before cutting a release")
+
+    if output(["git", "-C", TOP, "rev-parse", "--verify", f"refs/tags/{tag}"]) is not None:
+        die(f"tag {tag} already exists locally")
+    remote_tag = output(["git", "-C", TOP, "ls-remote", "--tags", "origin", f"refs/tags/{tag}"])
+    if remote_tag:
+        die(f"tag {tag} already exists on origin")
+
+    resolve_cmd = [
+        sys.executable, str(TOP / "cmake" / "resolve_sonarlib.py"), "resolve",
+        "--port-dir", str(TOP),
+        "--branch", "master",
+        "--detect-tag",
+        "--format", "json",
+    ]
+    if sonarlib_ref:
+        resolve_cmd += ["--ref", sonarlib_ref]
+    res = subprocess.run(resolve_cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        die(f"failed to resolve sonarlib:\n{res.stderr.strip()}")
+    resolved = json.loads(res.stdout)
+    repo = resolved["repo"]
+    sha = resolved["sha"]
+    sonar_tag = resolved.get("tag", "")
+    short_sha = sha[:12]
+
+    lock_lines = [
+        "# SPDX-License-Identifier: GPL-3.0-or-later",
+        "# Immutable sonarlib lockfile (present ONLY on release tags v*; never on staging/master).",
+        f"SONARLIB_GIT_REPOSITORY={repo}",
+        f"SONARLIB_COMMIT={sha}",
+    ]
+    if sonar_tag:
+        lock_lines.append(f"SONARLIB_TAG={sonar_tag}")
+    lock_content = "\n".join(lock_lines) + "\n"
+
+    head_sha = output(["git", "-C", TOP, "rev-parse", "HEAD"])
+    if not head_sha:
+        die("failed to resolve HEAD")
+
+    with tempfile.TemporaryDirectory() as tmpdir:
+        env = os.environ.copy()
+        env["GIT_INDEX_FILE"] = str(Path(tmpdir) / "index")
+        run(["git", "-C", TOP, "read-tree", head_sha], "git read-tree failed", env=env)
+        blob = subprocess.run(
+            ["git", "-C", str(TOP), "hash-object", "-w", "--stdin"],
+            input=lock_content, text=True, capture_output=True, check=True, env=env,
+        ).stdout.strip()
+        run(
+            ["git", "-C", TOP, "update-index", "--add", "--cacheinfo", f"100644,{blob},sonarlib.lock"],
+            "git update-index failed", env=env,
+        )
+        tree = subprocess.run(
+            ["git", "-C", str(TOP), "write-tree"],
+            text=True, capture_output=True, check=True, env=env,
+        ).stdout.strip()
+
+    tag_label = f"{sonar_tag} @ {short_sha}" if sonar_tag else short_sha
+    commit_msg = f"Release {tag} (lock sonarlib @ {tag_label})"
+    commit_sha = subprocess.run(
+        ["git", "-C", str(TOP), "commit-tree", tree, "-p", head_sha, "-m", commit_msg],
+        text=True, capture_output=True, check=True,
+    ).stdout.strip()
+    run(["git", "-C", TOP, "tag", "-a", tag, commit_sha, "-m", commit_msg], f"failed to create tag {tag}")
+
+    say(f"created release tag {tag} -> {commit_sha[:12]} (parent {head_sha[:12]}, sonarlib {tag_label})")
+    if push:
+        run(["git", "-C", TOP, "push", "origin", f"refs/tags/{tag}"], f"failed to push tag {tag}")
+        say(f"pushed {tag} to origin (master untouched and unlocked)")
+    else:
+        say(f"master is untouched and unlocked; push when ready with: git push origin {tag}")
 
 
 def sl_port(*arguments):
@@ -640,6 +751,8 @@ def main(arguments):
         pinned_sonarlib()
         build_or_test("test", arguments)
         build_or_test("test", [*arguments, "--clang"])
+    elif command == "release":
+        cut_release(arguments)
     elif command == "sanitize":
         if arguments:
             die("sanitize takes no options")
