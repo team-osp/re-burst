@@ -61,6 +61,10 @@ struct Entry {
 };
 
 sl_setting server_setting;
+sl_setting auto_disconnect_setting;
+constexpr const char* auto_disconnect_choices[] = {"15m", "30m", "45m", "60m", "off"};
+constexpr const char* auto_disconnect_labels[] = {"15 minutes", "30 minutes", "45 minutes", "60 minutes", "Off"};
+constexpr int32_t auto_disconnect_default = 4; // Off (0 seconds)
 
 std::atomic<uint32_t> connects{0};
 std::atomic<uint32_t> refused{0};
@@ -1138,7 +1142,53 @@ extern "C" int32_t preburst_online_register(void) {
     desc.help = "The server ONLINE GAME connects to: a server's name in servers.toml, or host[:port] (port 9103 when "
                 "left out). Empty, no server is chosen.";
     desc.default_string = "";
-    return (int32_t)sl_settings_register(&desc, &server_setting);
+    const sl_result server_res = sl_settings_register(&desc, &server_setting);
+    if (server_res != SL_OK)
+        return (int32_t)server_res;
+
+    sl_setting_desc ad = {SL_SIZE(sl_setting_desc)};
+    ad.key = "port.online.auto_disconnect";
+    ad.type = SL_SETTING_CHOICE;
+    ad.label = "Auto disconnect";
+    ad.help = "Idle timeout before disconnecting from an online server (15m, 30m, 45m, 60m, or off).";
+    ad.choices = auto_disconnect_choices;
+    ad.choice_labels = auto_disconnect_labels;
+    ad.choice_count = 5;
+    ad.default_int = auto_disconnect_default;
+    return (int32_t)sl_settings_register(&ad, &auto_disconnect_setting);
+}
+
+extern "C" int32_t preburst_online_get_auto_disconnect(void) {
+    if (auto_disconnect_setting.id == 0)
+        return auto_disconnect_default;
+    const uint32_t value = sl_settings_get_choice(auto_disconnect_setting);
+    if (value > 4u)
+        return auto_disconnect_default;
+    return (int32_t)value;
+}
+
+extern "C" int32_t preburst_online_set_auto_disconnect(int32_t option) {
+    if (option < 0 || option > 4)
+        option = auto_disconnect_default;
+    if (auto_disconnect_setting.id == 0)
+        return 0;
+    return sl_settings_set_choice(auto_disconnect_setting, (uint32_t)option) == SL_OK ? 1 : 0;
+}
+
+extern "C" int32_t preburst_online_auto_disconnect_seconds(void) {
+    static constexpr int32_t seconds[5] = {900, 1800, 2700, 3600, 0};
+    const int32_t option = preburst_online_get_auto_disconnect();
+    return (option >= 0 && option <= 4) ? seconds[option] : 0;
+}
+
+extern "C" const char* preburst_online_auto_disconnect_label(int32_t option) {
+    switch (option) {
+    case 0: return "15 minutes";
+    case 1: return "30 minutes";
+    case 2: return "45 minutes";
+    case 3: return "60 minutes";
+    default: return "Off";
+    }
 }
 
 extern "C" int32_t preburst_online_server(char* host, uint32_t capacity, uint16_t* port) {

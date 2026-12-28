@@ -1,7 +1,9 @@
 // sonar-override: psov3 .text:0x8027CB84 enhancement
 // Adds "Players & Pads" and "System Settings" entries to the in-game Pause -> Options menu in windowed play so
-// controller players can open Players/Controllers setup or full settings without pressing F1.
+// controller players can open Players/Controllers setup or full settings without pressing F1, and keeps Auto
+// Disconnect visible during online split-screen play.
 #include "preburst_seam.h"
+#include "pso/system/GameModeQueries.h"
 
 TWindowMenu *TWindowSubOption::create_option_menu_window() {
     TWindowMenu *titled_window_menu;
@@ -21,7 +23,7 @@ TWindowMenu *TWindowSubOption::create_option_menu_window() {
     titled_window_menu->add_text_entry(TWindowSubStatusDisp::get_message_10(TEXT_MENU_MESSAGE_SPEED), 6,
                                        GAME_OPTION_MESSAGE_SPEED);
     titled_window_menu->add_text_entry(TWindowSubStatusDisp::get_message_10(TEXT_MENU_RUMBLE), 6, GAME_OPTION_RUMBLE);
-    if (!is_split_screen()) {
+    if (!is_split_screen() || is_online()) {
         titled_window_menu->add_text_entry(TWindowSubStatusDisp::get_message_10(TEXT_MENU_AUTO_DISCONNECT), 6,
                                            GAME_OPTION_AUTO_DISCONNECT);
     }

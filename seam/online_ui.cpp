@@ -802,6 +802,12 @@ void write_list_view(sl_ui_writer* w) {
     if (sel_idx < 0)
         sl_ui_write_button(w, "go-license", "Hunter's License", lic_pill);
     sl_ui_write_section_close(w);
+
+    // Online session options (persisted via port.online.auto_disconnect and synced with in-game Pause -> Options).
+    sl_ui_write_section(w, "Online Options");
+    const int32_t ad_opt = preburst_online_get_auto_disconnect();
+    sl_ui_write_button(w, "btn-auto-disconnect", "Auto Disconnect", preburst_online_auto_disconnect_label(ad_opt));
+    sl_ui_write_section_close(w);
     std::memset(profs, 0, sizeof profs);
 }
 
@@ -1219,6 +1225,17 @@ void handle_online_act(void* user, const char* id, const char* value) {
         load_license_into_form(g_ui.selected_server, g_ui.lic_seat);
         g_ui.view = VIEW_LICENSE;
         set_status("");
+        return;
+    }
+
+    if (std::strcmp(id, "btn-auto-disconnect") == 0) {
+        // Cycle: Off (4) -> 15m (0) -> 30m (1) -> 45m (2) -> 60m (3) -> Off (4).
+        const int32_t cur = preburst_online_get_auto_disconnect();
+        const int32_t next = (cur == 4) ? 0 : (cur + 1);
+        (void)preburst_online_set_auto_disconnect(next);
+        char msg[96];
+        std::snprintf(msg, sizeof msg, "Auto Disconnect set to %s.", preburst_online_auto_disconnect_label(next));
+        set_status(msg);
         return;
     }
 
