@@ -3459,6 +3459,19 @@
       "unit": "psov3/pso/ui/window/TWindowSubQuestBoard"
     },
     {
+      "address": ".text:0x8027C884",
+      "begin": 7009,
+      "blob": "6ddf96e9876cbd105f09ed764ed0f24e8ec44440",
+      "end": 10556,
+      "file": "override/TWindowSubOption_create_option_value_window.cpp",
+      "kind": "enhancement",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowSubQuestBoard.cpp",
+      "symbol": "create_option_value_window__16TWindowSubOptionFl",
+      "text_sha256": "002e94ba485ac11974ca4faa91907d3bd5155008424847a38411512dde0a141a",
+      "unit": "psov3/pso/ui/window/TWindowSubQuestBoard"
+    },
+    {
       "address": ".text:0x8027CCCC",
       "begin": 4431,
       "blob": "6ddf96e9876cbd105f09ed764ed0f24e8ec44440",
@@ -4809,6 +4822,19 @@
       "symbol": "gba_download_alloc_buffer__Fv",
       "text_sha256": "137e6baa14a1530eaf7ee87ea5cffed8015e7004558888296234b65e71226d41",
       "unit": "psov3/pso/system/GbaDownloadRuntime"
+    },
+    {
+      "address": ".text:0x801A51F0",
+      "begin": 6148,
+      "blob": "c1dabaef6d67a07f1db5b884d236b6fba5f508b4",
+      "end": 6368,
+      "file": "override/get_auto_disconnect_option.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/frontend/TAdDialingSelectGC.cpp",
+      "symbol": "get_auto_disconnect_option__FUl",
+      "text_sha256": "ae7e4d84fb6cf430b8b5f6c409c137147f6dbc035dc9d363cacc54653598bca6",
+      "unit": "psov3/pso/ui/frontend/TAdDialingSelectGC"
     },
     {
       "address": ".text:0x80202990",
@@ -6460,6 +6486,19 @@
       "symbol": "send_subcommand_to_leader__FP15game_subcommand",
       "text_sha256": "0afe38c1ee24c9721fe0e4a11b5947eb9a5204376ea51df7aa292a5ae4d69e88",
       "unit": "psov3/pso/network/TGameProtocol"
+    },
+    {
+      "address": ".text:0x8027CED8",
+      "begin": 3867,
+      "blob": "6ddf96e9876cbd105f09ed764ed0f24e8ec44440",
+      "end": 3988,
+      "file": "override/set_auto_disconnect_option.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/window/TWindowSubQuestBoard.cpp",
+      "symbol": "set_auto_disconnect_option__Fll",
+      "text_sha256": "5f5a4b2bd668fb45f3e194eb54cbbb0b15f4c805ce72e8cf9a984f00c86e2146",
+      "unit": "psov3/pso/ui/window/TWindowSubQuestBoard"
     },
     {
       "address": ".text:0x803D65FC",

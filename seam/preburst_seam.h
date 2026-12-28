@@ -1191,10 +1191,16 @@ int32_t preburst_logo_skip(int32_t stage);
 
 // --- Online play (seam/online.cpp, seam/online_lobby.cpp, seam/online_scenes.cpp) ------------------------------
 
-// Registers port.online.server, the server the title's ONLINE GAME connects to: the name of an entry in
-// config:servers.toml, or host[:port] (9103 when left out); empty, the default, for none. Returns
-// sl_settings_register's result. The main thread, before os starts.
+// Registers port.online.server (the server the title's ONLINE GAME connects to) and port.online.auto_disconnect (the
+// idle disconnect timeout, defaulting to "off"). Returns sl_settings_register's result. The main thread, before os
+// starts.
 int32_t preburst_online_register(void);
+// Online idle auto-disconnect option (0 = 15m, 1 = 30m, 2 = 45m, 3 = 60m, 4 = Off; default 4 = Off). Persisted via
+// port.online.auto_disconnect so both the Online Play menu and in-game Pause -> Options stay in sync. Any thread.
+int32_t preburst_online_get_auto_disconnect(void);
+int32_t preburst_online_set_auto_disconnect(int32_t option);
+int32_t preburst_online_auto_disconnect_seconds(void);
+const char* preburst_online_auto_disconnect_label(int32_t option);
 // For TProtocol::set_server_info, in place of the game's table of Sega's servers: the chosen server's host,
 // NUL-terminated, into `host` (`capacity` bytes, the game's 32), and its port into *port. 1, or 0 when no server is
 // chosen, the one chosen cannot be used or its host does not fit, each logged: the game then answers "cannot resolve"

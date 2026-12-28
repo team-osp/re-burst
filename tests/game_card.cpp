@@ -553,9 +553,9 @@ int preburst_check_card_character_import() {
     CHECK(preburst_card_ui_import_character(raw_path.string().c_str(), 1, "card-dst", 3) == SL_OK);
     n = preburst_card_ui_list_characters("card-dst", entries, 4);
     CHECK(n == 3 && entries[2].slot == 3 && std::strcmp(entries[2].name, "Ash") == 0);
-    std::filesystem::remove(raw_path, ec);
 
-    // 6. Render the Saves page with both the GameCube card manager and PSO character sections attached.
+    // 6. Render the Saves page with both the GameCube card manager and PSO character sections attached, and verify
+    // dropping a PSO .raw card image opens the confirmation prompt without modifying existing cards until chosen.
     CHECK(sl_ui_select_page(sl_ui_find_page("Saves")) == SL_OK);
     CHECK(sl_ui_show() == SL_OK);
     sl_ui_frame_desc fdesc{};
@@ -564,6 +564,22 @@ int preburst_check_card_character_import() {
     fdesc.delta_seconds = 1.0f / 60.0f;
     CHECK(sl_ui_frame(&fdesc) == SL_OK);
     CHECK(sl_ui_frame(&fdesc) == SL_OK);
+
+    sl_ui_event drop{};
+    drop.type = SL_UI_EVENT_DROP_FILE;
+    const std::string raw_drop = raw_path.string();
+    drop.text = raw_drop.c_str();
+    CHECK(sl_ui_handle_event(&drop) == 1);
+    CHECK(sl_ui_frame(&fdesc) == SL_OK);
+    // Dismissing with Escape leaves existing card-dst untouched.
+    sl_ui_event esc{};
+    esc.type = SL_UI_EVENT_KEY;
+    esc.code = SL_INPUT_KEY_ESCAPE;
+    esc.down = 1;
+    CHECK(sl_ui_handle_event(&esc) == 1);
+    CHECK(sl_ui_is_visible() == 1);
+    CHECK(sl_ui_frame(&fdesc) == SL_OK);
+    std::filesystem::remove(raw_path, ec);
 
     delete src_file;
     delete dst_file;

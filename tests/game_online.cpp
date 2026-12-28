@@ -6,14 +6,17 @@
 // read or written.
 #include "types.h"
 #include "online_split.h"
+#include "pso/network/TDialCut.h"
 #include "pso/network/TLobby.h"
 #include "pso/network/TPlyJoinLobbyEntry.h"
 #include "pso/network/TProtocol.h"
 #include "pso/system/save/CharacterFile.h"
 #include "pso/ui/frontend/CharacterSelectionRequest.h"
+#include "pso/ui/frontend/TAdDialingSelectGC.h"
 #include "pso/ui/frontend/TAdEnterSerialAccessGC.h"
 #include "pso/ui/frontend/TAdPsoPassSaveGC.h"
 #include "pso/ui/frontend/TAdSinglePlyChrSelectGC.h"
+#include "pso/ui/window/TWindowSubQuestBoard.h"
 #include "preburst_seam.h"
 
 #include <sonar/fs.h>
@@ -215,6 +218,23 @@ void split_capacity_guards() {
     ::operator delete(storage);
 }
 
+void auto_disconnect_overrides() {
+    // Defaults to Off (4 -> 0 seconds idle timeout) instead of the original console 15-minute default.
+    CHECK(get_auto_disconnect_option(0) == 4);
+    CHECK(get_idle_timeout_limit(0) == 0);
+
+    const s32 expected_limits[5] = {900, 1800, 2700, 3600, 0};
+    for (s32 opt = 0; opt < 5; ++opt) {
+        set_auto_disconnect_option(0, opt);
+        CHECK(get_auto_disconnect_option(0) == opt);
+        CHECK(get_idle_timeout_limit(0) == expected_limits[opt]);
+    }
+    // Out-of-range values clamp cleanly back to Off (4 -> 0 seconds).
+    set_auto_disconnect_option(0, 99);
+    CHECK(get_auto_disconnect_option(0) == 4);
+    CHECK(get_idle_timeout_limit(0) == 0);
+}
+
 } // namespace
 
 int preburst_check_online_overrides() {
@@ -238,6 +258,7 @@ int preburst_check_online_overrides() {
         no_server_no_lookup();
         license_kept_out();
         split_capacity_guards();
+        auto_disconnect_overrides();
     }
     sl_fs_shutdown();
     sl_os_thread_exit(nullptr);
