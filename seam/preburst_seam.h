@@ -1455,7 +1455,7 @@ int32_t preburst_free_camera_enabled(void);
 int32_t preburst_mouse_controls_enabled(void);
 // Steps free right-stick camera yaw/pitch for `view` using `port`'s C-Stick. Returns 1 if active.
 int32_t preburst_camera_free_step(int32_t view, int32_t port, int32_t close_up, int32_t* yaw_io, float* eye_y_io,
-                                    float* eye_z_io);
+                                  float* eye_z_io);
 // Handles host mouse button events (1 = left -> A, 3 = right -> B) when mouse_controls is on and 1 local view runs.
 int32_t preburst_mouse_handle_button(uint32_t button_code, int32_t down, int32_t raw_port);
 

@@ -373,8 +373,8 @@ void unplace_hover_point(const HoverPoint& hp, const sl_panel_place* at, float& 
         out_cy = hp.ly;
         return;
     }
-    const bool corner = (col == SL_ANCHOR_LEFT || col == SL_ANCHOR_RIGHT) &&
-                        (anchor & (SL_ANCHOR_TOP | SL_ANCHOR_BOTTOM)) != 0;
+    const bool corner =
+        (col == SL_ANCHOR_LEFT || col == SL_ANCHOR_RIGHT) && (anchor & (SL_ANCHOR_TOP | SL_ANCHOR_BOTTOM)) != 0;
     const uint32_t default_scale = corner ? hp.on.ui : (hp.on.ui < game_scale ? hp.on.ui : game_scale);
     const uint32_t pct = (at->ui_scale >= 50u && at->ui_scale <= 150u) ? at->ui_scale : default_scale;
     float held_x2 = cols;

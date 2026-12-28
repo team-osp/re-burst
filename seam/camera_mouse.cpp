@@ -294,9 +294,9 @@ extern "C" int32_t preburst_camera_free_step(int32_t view, int32_t port, int32_t
     const float base_z = *eye_z_io;
     const float base_radius = __builtin_sqrtf(base_y * base_y + base_z * base_z);
     if (!g_cam_pitch_init[view]) {
-        g_cam_pitch[view] =
-            base_radius > 0.001f ? static_cast<float>(atan2(static_cast<double>(base_y), static_cast<double>(base_z)))
-                                 : 0.5f;
+        g_cam_pitch[view] = base_radius > 0.001f
+                                ? static_cast<float>(atan2(static_cast<double>(base_y), static_cast<double>(base_z)))
+                                : 0.5f;
         g_cam_pitch_init[view] = true;
     }
 

@@ -234,6 +234,8 @@ jobs:
             echo "- **Ref:** \`${REF}\`"
             echo "- **Commit:** \`${SHA}\`"
             echo "- **Source:** \`${SOURCE}\`"
+            echo ""
+            echo "_To target another \`sonarlib\` version in a PR, add one line to the PR description: \`sonarlib: staging\`, \`sonarlib: master\`, \`sonarlib: <40-char-sha>\`, \`sonarlib: <tag>\`, \`sonarlib: owner/sonarlib@branch\`, or \`Depends-on: team-osp/sonarlib#<pr>\`._"
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ -n "${PR_NUM}" ] && [ "${PR_MERGED}" != "true" ]; then

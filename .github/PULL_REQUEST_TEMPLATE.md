@@ -5,9 +5,17 @@
 ## Related Issues
 
 <!-- Link related issues (e.g., Fixes #123). -->
-<!-- If this PR depends on an unmerged sonarlib PR or branch, uncomment ONE line below so CI builds against it:
-Depends-on: team-osp/sonarlib#123
+
+## Target `sonarlib` Version
+
+<!-- By default CI pairs automatically with the PR's base branch (staging -> sonarlib/staging, master -> sonarlib/master).
+     To build this PR against a different sonarlib branch, commit, tag, or unmerged PR, uncomment ONE line below:
+sonarlib: staging
+sonarlib: master
+sonarlib: v0.4.1
+sonarlib: <40-char-commit-sha>
 sonarlib: owner/sonarlib@branch-name
+Depends-on: team-osp/sonarlib#123
 -->
 
 ## Target Branch

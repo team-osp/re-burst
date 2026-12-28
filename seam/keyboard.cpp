@@ -568,9 +568,7 @@ extern "C" void preburst_keyboard_in_game_set(int32_t active) {
     }
 }
 
-extern "C" int32_t preburst_keyboard_is_in_game(void) {
-    return g_in_game.load(std::memory_order_acquire) != 0 ? 1 : 0;
-}
+extern "C" int32_t preburst_keyboard_is_in_game(void) { return g_in_game.load(std::memory_order_acquire) != 0 ? 1 : 0; }
 
 extern "C" uint32_t preburst_keyboard_pad_extra_buttons(int32_t port, int32_t consume) {
     if (g_initialized.load(std::memory_order_relaxed) == 0 || port < 0 || port >= 4)
