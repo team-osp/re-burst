@@ -343,9 +343,12 @@ extern "C" void preburst_card_codec_unregister(void) {
 #include <sonar/kit/card/store.h>
 #include <sonar/log.h>
 #include <sonar/ui.h>
+#include <sonar/window.h>
 
+#include <cctype>
 #include <cstdio>
 #include <cstdlib>
+#include <string_view>
 
 namespace {
 
@@ -371,13 +374,50 @@ constexpr const char* section_id_names[10] = {
 
 sl_save_store g_store{0};
 sl_ui_section g_char_section{0};
+sl_ui_drop_handler g_char_drop{0};
+uint32_t g_char_ui_gen = 0;
 char g_char_source[SL_FS_PATH_SIZE] = {};
 preburst_character_entry g_characters[pso_playable_slots]{};
 uint32_t g_character_count = 0;
 
-bool read_all_bytes(const char* path, std::vector<uint8_t>& out) {
+bool ends_with_ci(std::string_view text, std::string_view suffix) {
+    if (text.size() < suffix.size())
+        return false;
+    const size_t off = text.size() - suffix.size();
+    for (size_t i = 0; i < suffix.size(); ++i)
+        if (std::tolower(static_cast<unsigned char>(text[off + i])) !=
+            std::tolower(static_cast<unsigned char>(suffix[i])))
+            return false;
+    return true;
+}
+
+bool clean_path(const char* raw, char (&out)[SL_FS_PATH_SIZE]) {
+    if (!raw) {
+        out[0] = '\0';
+        return false;
+    }
+    std::string_view sv(raw);
+    while (!sv.empty() && (sv.front() == ' ' || sv.front() == '\t' || sv.front() == '\r' || sv.front() == '\n'))
+        sv.remove_prefix(1);
+    while (!sv.empty() && (sv.back() == ' ' || sv.back() == '\t' || sv.back() == '\r' || sv.back() == '\n'))
+        sv.remove_suffix(1);
+    if (sv.size() >= 2 && ((sv.front() == '"' && sv.back() == '"') || (sv.front() == '\'' && sv.back() == '\''))) {
+        sv.remove_prefix(1);
+        sv.remove_suffix(1);
+    }
+    if (sv.empty() || sv.size() >= SL_FS_PATH_SIZE) {
+        out[0] = '\0';
+        return false;
+    }
+    std::memcpy(out, sv.data(), sv.size());
+    out[sv.size()] = '\0';
+    return true;
+}
+
+bool read_all_bytes(const char* raw_path, std::vector<uint8_t>& out) {
     out.clear();
-    if (!path || !path[0])
+    char path[SL_FS_PATH_SIZE];
+    if (!clean_path(raw_path, path))
         return false;
     // Virtual path when a colon appears after index 1 (e.g. user:saves/card.raw).
     const char* colon = std::strchr(path, ':');
@@ -702,10 +742,20 @@ void write_character_section(void*, sl_ui_writer* w, int opened) {
     sl_ui_write_leaf(w, "h2", nullptr, nullptr);
     sl_ui_write_text(w, "Import single character");
     sl_ui_write_open(w, "div", "ch-src-box", "rows");
-    sl_ui_write_field(w, "ch-source", "Card or file", g_char_source);
+    sl_ui_write_field(w, "ch-source", "Card or .raw", g_char_source);
+    sl_ui_write_leaf(w, "div", "ch-src-hint", "hint-line");
+    sl_ui_write_markup(
+        w, "<b>Source:</b> Enter a card name from Memory cards above (e.g. <span class=\"mono\">card-a</span>), "
+           "browse for a GameCube <span class=\"mono\">.raw</span> / <span class=\"mono\">.gcp</span> card image, or "
+           "drag &amp; drop one onto the window. Image must contain both <span class=\"mono\">PSO_SYSTEM</span> and "
+           "<span class=\"mono\">PSO_CHARACTER</span>.");
     sl_ui_write_close(w);
     sl_ui_write_open(w, "div", "ch-src-btns", "btns");
-    sl_ui_write_stop(w, "div", "ch-scan-btn", "btn primary", "");
+    if (sl_window_has_file_dialog()) {
+        sl_ui_write_stop(w, "div", "ch-browse-btn", "btn primary", "");
+        sl_ui_write_text(w, "Browse Card Image\xE2\x80\xA6");
+    }
+    sl_ui_write_stop(w, "div", "ch-scan-btn", sl_window_has_file_dialog() ? "btn" : "btn primary", "");
     sl_ui_write_text(w, "Load Characters");
     sl_ui_write_close(w);
     if (g_character_count > 0) {
@@ -743,7 +793,80 @@ void on_character_field(void*, const char* id, const char* text) {
         std::snprintf(g_char_source, sizeof g_char_source, "%s", text ? text : "");
 }
 
+void on_char_browse_done(void* user, sl_file_dialog_status status, const char* path) {
+    const auto gen = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(user));
+    if (gen != g_char_ui_gen || status == SL_FILE_DIALOG_CANCELLED)
+        return;
+    if (status != SL_FILE_DIALOG_OK || !path || !path[0]) {
+        (void)sl_ui_notify("Could not pick memory card image", 1);
+        return;
+    }
+    std::snprintf(g_char_source, sizeof g_char_source, "%s", path);
+    refresh_characters();
+    if (g_character_count > 0) {
+        char msg[160];
+        std::snprintf(msg, sizeof msg, "Loaded %u PSO character%s — pick a destination Slot below", g_character_count,
+                      g_character_count == 1 ? "" : "s");
+        (void)sl_ui_notify(msg, 0);
+    } else {
+        (void)sl_ui_notify("No PSO characters found — card image needs PSO_SYSTEM and PSO_CHARACTER", 1);
+    }
+}
+
+void on_char_drop_inspect(void*, const char* path, int is_directory, sl_ui_drop_offer* offer) {
+    if (!g_store.id || !path || !path[0] || is_directory || !offer)
+        return;
+    const std::string_view sv(path);
+    if (!ends_with_ci(sv, ".raw") && !ends_with_ci(sv, ".gcp"))
+        return;
+    preburst_character_entry entries[pso_playable_slots]{};
+    const uint32_t count = list_characters(path, entries, pso_playable_slots);
+    if (count == 0)
+        return;
+    offer->summary = "PSO GameCube memory card image. Choose how to import without overwriting existing PC saves:";
+    offer->options[0] = {"pso-browse-chars", "Browse & Import a PSO Character", 0};
+    offer->option_count = 1;
+}
+
+void on_char_drop_invoke(void*, const char* path, const char* option_id) {
+    if (!g_store.id || !path || !path[0] || !option_id || std::strcmp(option_id, "pso-browse-chars") != 0)
+        return;
+    const sl_ui_page saves = sl_ui_find_page("Saves");
+    if (saves.id)
+        (void)sl_ui_select_page(saves);
+    std::snprintf(g_char_source, sizeof g_char_source, "%s", path);
+    refresh_characters();
+    if (g_character_count > 0) {
+        char msg[160];
+        std::snprintf(msg, sizeof msg, "Loaded %u PSO character%s — pick a destination Slot below", g_character_count,
+                      g_character_count == 1 ? "" : "s");
+        (void)sl_ui_notify(msg, 0);
+    } else {
+        (void)sl_ui_notify("No PSO characters found in that card image", 1);
+    }
+}
+
 void on_character_act(void*, const char* id, const char* value) {
+    if (std::strcmp(id, "ch-browse-btn") == 0) {
+        static constexpr sl_file_dialog_filter filters[] = {
+            {"GameCube Memory Card (*.raw, *.gcp)", "raw;gcp"},
+            {"All Files", "*"},
+        };
+        sl_file_dialog_desc desc{};
+        desc.kind = SL_FILE_DIALOG_OPEN_FILE;
+        desc.title = "Select GameCube Memory Card Image (.raw / .gcp)";
+        desc.default_location = "user:saves/";
+        desc.accept_label = "Select";
+        desc.filters = filters;
+        desc.filter_count = 2;
+        const sl_result r = sl_window_open_file_dialog(sl_window{0}, &desc, on_char_browse_done,
+                                                       reinterpret_cast<void*>(static_cast<uintptr_t>(g_char_ui_gen)));
+        if (r != SL_OK)
+            (void)sl_ui_notify(r == SL_ERROR_BUSY ? "Close the open file dialog first"
+                                                  : "Native file picker unavailable; enter a card name or path",
+                               1);
+        return;
+    }
     if (std::strcmp(id, "ch-scan-btn") == 0) {
         default_char_source();
         refresh_characters();
@@ -794,6 +917,11 @@ extern "C" void preburst_card_ui_register(uint32_t save_store_id) {
         (void)sl_ui_remove_page_section(g_char_section);
         g_char_section = sl_ui_section{0};
     }
+    if (g_char_drop.id) {
+        (void)sl_ui_remove_drop_handler(g_char_drop);
+        g_char_drop = sl_ui_drop_handler{0};
+    }
+    ++g_char_ui_gen;
     g_char_source[0] = '\0';
     g_character_count = 0;
     const sl_ui_page saves = sl_ui_find_page("Saves");
@@ -806,14 +934,23 @@ extern "C" void preburst_card_ui_register(uint32_t save_store_id) {
         desc.field = on_character_field;
         (void)sl_ui_add_page_section(saves, &desc, &g_char_section);
     }
+    sl_ui_drop_handler_desc ddesc{};
+    ddesc.order = 20;
+    ddesc.inspect = on_char_drop_inspect;
+    ddesc.invoke = on_char_drop_invoke;
+    (void)sl_ui_add_drop_handler(&ddesc, &g_char_drop);
 }
 
 extern "C" void preburst_card_ui_unregister(void) {
+    ++g_char_ui_gen;
     if (sl_ui_is_initialized()) {
+        if (g_char_drop.id)
+            (void)sl_ui_remove_drop_handler(g_char_drop);
         if (g_char_section.id)
             (void)sl_ui_remove_page_section(g_char_section);
         sl_memcard_ui_unregister();
     }
+    g_char_drop = sl_ui_drop_handler{0};
     g_char_section = sl_ui_section{0};
     g_char_source[0] = '\0';
     g_character_count = 0;
