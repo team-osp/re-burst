@@ -8,6 +8,7 @@
 // view_hud_anchors, view_particles_unordered and view_project_sdk (preburst_view_*).
 #include "types.h"
 #include "pso/camera/TCameraCtrl.h"
+#include "ginja/AngleLookup.h"
 #include "ginja/GinjaView.h"
 #include "ginja/RenderSbssGlobals.h"
 #include "pso/system/MainPhase.h"
@@ -1022,4 +1023,80 @@ int preburst_check_view_status_follower() {
         obj->m_next = nullptr;
     }
     return finish("view_status_follower");
+}
+
+// PSO draws its 2D HUD through the 3D scene's active perspective FOV matrix via load_screen_space_matrix(). During
+// Rico messages and NPC conversations, begin_conversation_camera() zooms FOV from 77 deg down to 49 deg across 28
+// ticks. Verify preburst_screen_end() normalizes perspective 2D screen draws so both the SL_VIEW_2D projection and the
+// submitted HUD vertices stay invariant across FOV changes (zero bounce at alpha 0.0 / 0.5 / 1.0).
+extern "C" void load_screen_space_matrix(void);
+
+int preburst_check_view_hud_fov_invariant() {
+    auto near_val = [](float a, float b) {
+        const float d = a - b;
+        return d > -1e-4f && d < 1e-4f;
+    };
+    if (!start(16, 9))
+        return 1;
+    CHECK(sl_render_set_smooth_motion(1) == SL_OK);
+
+    static SinCosPair angles[0x10000];
+    for (int32_t i = 0; i < 0x10000; i++) {
+        const float a = (3.14159203f * (float)(2 * i)) / 65536.0f;
+        angles[i] = SinCosPair{(float)sin(a), (float)cos(a)};
+    }
+    SinCosPair* const saved_angles = sin_cos_table;
+    sin_cos_table = angles;
+
+    GXRenderModeObj mode{};
+    mode.fbWidth = 640;
+    mode.efbHeight = 480;
+    GXRenderModeObj* const saved_mode = active_gx_render_mode;
+    active_gx_render_mode = &mode;
+
+    auto draw_hud_at_fov = [](s32 fov_angle, float depth) {
+        whole_screen();
+        set_perspective_projection_from_fov(fov_angle, 1.1333334f, 1.0f, 21000.0f);
+        load_screen_space_matrix();
+        preburst_draw_textured(0);
+        preburst_draw_anchor(SL_ANCHOR_LEFT | SL_ANCHOR_TOP);
+        set_constant_material_color(0xFFFFFFFFu);
+        f32 q[8] = {28.0f, 37.0f, 256.0f, 113.0f, 0.0f, 0.0f, 1.0f, 1.0f};
+        draw_textured_quad_at_depth(q, depth);
+        preburst_draw_anchor(0);
+        preburst_frame_end();
+    };
+
+    // Frame 1 at normal field FOV (77 deg), Frame 2 zoomed toward conversation close-up (49 deg).
+    const s32 fov_77 = static_cast<s32>(77.0f * (65536.0f / 360.0f));
+    const s32 fov_49 = static_cast<s32>(49.0f * (65536.0f / 360.0f));
+    draw_hud_at_fov(fov_77, -1.0f / -1.9f);
+    sl_resolved_frame r0{};
+    CHECK(sl_render_present_resolved(1.0f, &r0) == SL_OK);
+    CHECK(r0.view_count >= 2 && r0.frame_mesh_count == 1);
+    const sl_mat44 p0 = r0.views[1].camera.projection;
+    CHECK(near_val(p0.m[0][0], 1.0f) && near_val(p0.m[1][1], 1.0f));
+    float v0[2] = {};
+    if (r0.frame_mesh_count == 1 && r0.frame_meshes[0].vertices != nullptr) {
+        const auto* sv = static_cast<const preburst_screen_vertex*>(r0.frame_meshes[0].vertices);
+        v0[0] = sv[0].position[0];
+        v0[1] = sv[0].position[1];
+    }
+
+    draw_hud_at_fov(fov_49, -1.0f / -1.9f);
+    sl_resolved_frame r1{};
+    CHECK(sl_render_present_resolved(0.5f, &r1) == SL_OK);
+    CHECK(r1.view_count >= 2 && r1.frame_mesh_count == 1);
+    if (r1.view_count >= 2 && r1.frame_mesh_count == 1 && r1.frame_meshes[0].vertices != nullptr) {
+        const sl_mat44 p1 = r1.views[1].camera.projection;
+        CHECK(near_val(p1.m[0][0], 1.0f) && near_val(p1.m[1][1], 1.0f));
+        CHECK(near_val(p1.m[2][2], p0.m[2][2]) && near_val(p1.m[2][3], p0.m[2][3]));
+        const auto* sv = static_cast<const preburst_screen_vertex*>(r1.frame_meshes[0].vertices);
+        CHECK(near_val(sv[0].position[0], v0[0]) && near_val(sv[0].position[1], v0[1]));
+        CHECK(r1.frame_mesh_snaps[0] == SL_SNAP_NONE);
+    }
+
+    active_gx_render_mode = saved_mode;
+    sin_cos_table = saved_angles;
+    return finish("view_hud_fov_invariant");
 }

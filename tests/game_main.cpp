@@ -85,6 +85,7 @@ int preburst_check_view_particles_unordered();
 int preburst_check_view_project_sdk();
 int preburst_check_view_loading_star_bounds();
 int preburst_check_view_status_follower();
+int preburst_check_view_hud_fov_invariant();
 int preburst_check_chunk_one_call_per_tree();
 int preburst_check_chunk_hidden_node();
 int preburst_check_chunk_nested_draw();
@@ -188,6 +189,7 @@ int main(int argc, char** argv) {
         {"view_project_sdk", preburst_check_view_project_sdk},
         {"view_loading_star_bounds", preburst_check_view_loading_star_bounds},
         {"view_status_follower", preburst_check_view_status_follower},
+        {"view_hud_fov_invariant", preburst_check_view_hud_fov_invariant},
         {"chunk_one_call_per_tree", preburst_check_chunk_one_call_per_tree},
         {"chunk_hidden_node", preburst_check_chunk_hidden_node},
         {"chunk_nested_draw", preburst_check_chunk_nested_draw},
