@@ -6720,6 +6720,112 @@ reason = """
 A glyph's pixel buffer viewed as its bytes, which the glyph's texture is uploaded from as it was written."""
 
 
+# --- seam/card_views.cpp ---
+
+[[safe]]
+function = "character_to_console(void *, sl_card_dir_entry *, void *, void *, uint32_t) [seam/card_views.cpp]"
+pattern = "copy"
+types = "CharacterFile from unsigned char by memmove"
+reason = """
+The PSO_CHARACTER sl_memcard_view boundary: copies the host-endian plaintext bytes that the game wrote through
+CARDWrite into a host CharacterFile so pso_saves_CharacterFile_to_console converts every field to big-endian
+GameCube layout."""
+
+[[safe]]
+function = "character_to_host(void *, sl_card_dir_entry *, void *, void *, uint32_t) [seam/card_views.cpp]"
+pattern = "copy"
+types = "unsigned char from CharacterFile by memmove"
+reason = """
+The PSO_CHARACTER sl_memcard_view boundary: copies the host-endian CharacterFile produced by
+pso_saves_CharacterFile_from_console into the plaintext byte buffer that is encrypted for the game's CARDRead."""
+
+[[safe]]
+function = "convert_char_file_console_to_host(CharacterFile *, void *) [seam/card_views.cpp]"
+pattern = "copy"
+types = "u8[144] from GuildCardEntry by memmove"
+reason = """
+CharacterSaveRecord::guild_card is typed u8[144] in the decomp header but stores a GuildCardEntry: after
+pso_saves_GuildCardEntry_from_console converts the console bytes to host order, copying the host GuildCardEntry
+into the byte array places host-order fields where the game reads them."""
+
+[[safe]]
+function = "convert_char_file_host_to_console(void *, CharacterFile *) [seam/card_views.cpp]"
+pattern = "copy"
+types = "GuildCardEntry from u8[144] by memmove"
+reason = """
+CharacterSaveRecord::guild_card is typed u8[144] in the decomp header but stores a host-order GuildCardEntry:
+copying it out into a GuildCardEntry lets pso_saves_GuildCardEntry_to_console convert every field to console
+big-endian order."""
+
+[[safe]]
+function = "convert_char_slot_console_to_host(CharacterFileSlot *, void *) [seam/card_views.cpp]"
+pattern = "copy"
+types = "u8[144] from GuildCardEntry by memmove"
+reason = """
+CharacterSaveRecord::guild_card is typed u8[144] in the decomp header but stores a GuildCardEntry: after
+pso_saves_GuildCardEntry_from_console converts the console bytes to host order, copying the host GuildCardEntry
+into the byte array places host-order fields where the game reads them."""
+
+[[safe]]
+function = "convert_char_slot_host_to_console(void *, CharacterFileSlot *) [seam/card_views.cpp]"
+pattern = "copy"
+types = "GuildCardEntry from u8[144] by memmove"
+reason = """
+CharacterSaveRecord::guild_card is typed u8[144] in the decomp header but stores a host-order GuildCardEntry:
+copying it out into a GuildCardEntry lets pso_saves_GuildCardEntry_to_console convert every field to console
+big-endian order."""
+
+[[safe]]
+function = "guild_to_console(void *, sl_card_dir_entry *, void *, void *, uint32_t) [seam/card_views.cpp]"
+pattern = "copy"
+types = "GuildCardSaveData from unsigned char by memmove"
+reason = """
+The PSO_GUILD sl_memcard_view boundary: copies the host-endian plaintext bytes that the game wrote through
+CARDWrite into a host GuildCardSaveData so pso_saves_GuildCardSaveData_to_console converts every field to
+big-endian GameCube layout."""
+
+[[safe]]
+function = "guild_to_host(void *, sl_card_dir_entry *, void *, void *, uint32_t) [seam/card_views.cpp]"
+pattern = "copy"
+types = "unsigned char from GuildCardSaveData by memmove"
+reason = """
+The PSO_GUILD sl_memcard_view boundary: copies the host-endian GuildCardSaveData produced by
+pso_saves_GuildCardSaveData_from_console into the plaintext byte buffer that is encrypted for the game's CARDRead."""
+
+[[safe]]
+function = "preburst_card_convert_character_slot(uint8_t *, int, uint8_t *, int)"
+pattern = "copy"
+types = "CharacterFileSlot from uint8_t by memmove"
+reason = """
+Single-character import cross-endian conversion boundary: copies host-endian slot bytes into a host
+CharacterFileSlot so pso_saves_CharacterFileSlot_to_console converts every field to big-endian GameCube layout."""
+
+[[safe]]
+function = "preburst_card_convert_character_slot(uint8_t *, int, uint8_t *, int)"
+pattern = "copy"
+types = "uint8_t from CharacterFileSlot by memmove"
+reason = """
+Single-character import cross-endian conversion boundary: copies the host-endian CharacterFileSlot produced by
+pso_saves_CharacterFileSlot_from_console into the destination host-endian slot byte buffer."""
+
+[[safe]]
+function = "system_to_console(void *, sl_card_dir_entry *, void *, void *, uint32_t) [seam/card_views.cpp]"
+pattern = "copy"
+types = "SystemSaveData from uint8_t by memmove"
+reason = """
+The PSO_SYSTEM sl_memcard_view boundary: copies the host-endian SystemSaveData bytes that the game wrote through
+CARDWrite into a host SystemSaveData so pso_saves_SystemSaveData_to_console converts every field to big-endian
+GameCube layout."""
+
+[[safe]]
+function = "system_to_host(void *, sl_card_dir_entry *, void *, void *, uint32_t) [seam/card_views.cpp]"
+pattern = "copy"
+types = "uint8_t from SystemSaveData by memmove"
+reason = """
+The PSO_SYSTEM sl_memcard_view boundary: copies the host-endian SystemSaveData produced by
+pso_saves_SystemSaveData_from_console into the host byte buffer handed to the game's CARDRead."""
+
+
 # --- seam/chat_bar.cpp ---
 
 [[safe]]

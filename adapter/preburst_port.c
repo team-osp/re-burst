@@ -1524,22 +1524,32 @@ static int start_cards(void) {
     sl_save_store_desc desc = {SL_SIZE(sl_save_store_desc)};
     sl_result result;
     if ((!headless || (network && user_dir != NULL)) && replay_path == NULL) {
+#if !defined(__DREAMCAST__)
+        desc.backups = 8;
+        result = sl_save_store_open(&desc, &card_store);
+#else
         result = sl_save_store_open(NULL, &card_store);
+#endif
         if (result == SL_OK) {
 #if defined(__DREAMCAST__)
             preburst_card_codec_register();
+#else
+            preburst_card_migrate_legacy_store(card_store.id);
 #endif
             return 0;
         }
         fprintf(stderr, "preburst_port: user:saves cannot hold the cards (%s); they are kept in memory only\n",
                 sl_result_string(result));
     }
+    desc.backups = 0;
     desc.flags = SL_SAVE_STORE_MEMORY | SL_SAVE_STORE_NO_BACKUPS;
     result = sl_save_store_open(&desc, &card_store);
     if (result != SL_OK)
         return failed("sl_save_store_open", result);
 #if defined(__DREAMCAST__)
     preburst_card_codec_register();
+#else
+    preburst_card_views_set_store(card_store.id);
 #endif
     return 0;
 }
@@ -2203,6 +2213,7 @@ int main(int argc, char** argv) {
 #endif
         sdk.disc = "game:";
         sdk.card_store = card_store;
+        preburst_card_views(&sdk.card_views, &sdk.card_view_count);
         result = sl_dolphin_sdk_init(&sdk);
         if (result != SL_OK)
             return failed("sl_dolphin_sdk_init", result);

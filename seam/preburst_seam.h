@@ -1368,6 +1368,12 @@ void preburst_online_ui_register(void);
 // Registers sonarlib's memory card manager and PSO's single-character importer on the Saves page (seam/card_ui.cpp).
 void preburst_card_ui_register(uint32_t save_store_id);
 void preburst_card_ui_unregister(void);
+// GameCube big-endian <-> host memory card views and legacy PC card auto-upgrade (seam/card_views.cpp).
+struct sl_memcard_view;
+void preburst_card_views(const struct sl_memcard_view** out, uint32_t* count);
+void preburst_card_views_set_store(uint32_t save_store_id);
+void preburst_card_migrate_legacy_store(uint32_t save_store_id);
+void preburst_card_request_soft_reset(void);
 // Registers PSO's lossless save-storage codec so encrypted save payloads compress cleanly in console stores
 // (seam/card_ui.cpp).
 void preburst_card_codec_register(void);

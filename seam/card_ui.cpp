@@ -663,17 +663,16 @@ sl_result import_character(const char* src_source, uint32_t src_slot, const char
         return SL_ERROR_NOT_FOUND;
     if (!load_from_store_card(dst_card, dst))
         return SL_ERROR_NOT_FOUND;
-    if (src.big_endian != dst.big_endian) {
-        SL_WARN("preburst.card", "cannot mix big-endian and native character save formats directly");
-        return SL_ERROR_UNSUPPORTED;
-    }
 
     const uint8_t* src_base = src.decrypted.data() + pso_char_slots_offset + size_t{src_slot} * pso_char_slot_stride;
     if (load_u32(src_base + pso_slot_creation_seconds_offset, src.big_endian) == 0)
         return SL_ERROR_NOT_FOUND;
 
     uint8_t* dst_base = dst.decrypted.data() + pso_char_slots_offset + size_t{dst_slot} * pso_char_slot_stride;
-    std::memcpy(dst_base, src_base, pso_char_slot_stride);
+    if (!preburst_card_convert_character_slot(src_base, src.big_endian ? 1 : 0, dst_base, dst.big_endian ? 1 : 0)) {
+        SL_WARN("preburst.card", "could not convert character slot between big-endian and native formats");
+        return SL_ERROR_UNSUPPORTED;
+    }
 
     // Bump save_count so the game accepts the updated character file.
     const uint32_t sc = load_u32(dst.decrypted.data() + pso_char_save_count_offset, dst.big_endian) + 1;
@@ -682,26 +681,8 @@ sl_result import_character(const char* src_source, uint32_t src_slot, const char
     encrypt_character_payload(dst.decrypted, dst.serial_seed, dst.big_endian,
                               dst.char_gci.data() + SL_CARD_GCI_HEADER_SIZE);
 
-    // Temporarily eject dst_card if currently inserted in Slot A/B, update it in the store, then re-insert.
-    int mounted_slot = -1;
-    char slot_name[64] = {};
-    for (uint32_t s = 0; s < 2; ++s) {
-        if (sl_memcard_get_card(s, slot_name, sizeof slot_name) == SL_MEMCARD_READY &&
-            std::strcmp(slot_name, dst_card) == 0) {
-            mounted_slot = static_cast<int>(s);
-            (void)sl_memcard_eject(s);
-            break;
-        }
-    }
-
     const sl_memcard_result mr = sl_memcard_store_add_gci(g_store, dst_card, dst.char_gci.data(), dst.char_gci.size(),
-                                                          SL_MEMCARD_STORE_REPLACE, nullptr);
-
-    if (mounted_slot >= 0) {
-        sl_memcard_card_desc desc{};
-        desc.name = dst_card;
-        (void)sl_memcard_insert(static_cast<uint32_t>(mounted_slot), &desc);
-    }
+                                                          SL_MEMCARD_STORE_REPLACE | SL_MEMCARD_STORE_RELOAD, nullptr);
 
     return mr == SL_MEMCARD_READY ? SL_OK : SL_ERROR_IO;
 }
@@ -912,6 +893,7 @@ extern "C" void preburst_card_ui_register(uint32_t save_store_id) {
         return;
     const sl_save_store store{save_store_id};
     g_store = store;
+    sl_memcard_ui_set_reset_callback([](void*) { preburst_card_request_soft_reset(); }, nullptr);
     (void)sl_memcard_ui_register(store);
     if (g_char_section.id) {
         (void)sl_ui_remove_page_section(g_char_section);
@@ -948,6 +930,7 @@ extern "C" void preburst_card_ui_unregister(void) {
             (void)sl_ui_remove_drop_handler(g_char_drop);
         if (g_char_section.id)
             (void)sl_ui_remove_page_section(g_char_section);
+        sl_memcard_ui_set_reset_callback(nullptr, nullptr);
         sl_memcard_ui_unregister();
     }
     g_char_drop = sl_ui_drop_handler{0};
