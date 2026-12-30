@@ -184,6 +184,9 @@ void codec_roundtrip(sl_save_store store) {
     CHECK(sl_memcard_store_create(store, card_name, &fmt, SL_MEMCARD_STORE_REPLACE) == SL_MEMCARD_READY);
 
     SystemSaveData sys{};
+    const uint64_t card_serial = sl_load_be64(fmt.serial) ^ sl_load_be64(fmt.serial + 8) ^
+                                 sl_load_be64(fmt.serial + 16) ^ sl_load_be64(fmt.serial + 24);
+    sl_store_be64(sys.serial_number, card_serial);
     sys.serial_seed = serial_seed;
     sys.checksum = 0;
     sys.checksum = calc_crc32_bitwise(reinterpret_cast<u8*>(&sys), sizeof(SystemSaveData));
@@ -654,6 +657,9 @@ void write_pso_card(sl_save_store store, const char* card_name, s32 serial_seed,
     CHECK(sl_memcard_store_create(store, card_name, &fmt, SL_MEMCARD_STORE_REPLACE) == SL_MEMCARD_READY);
 
     SystemSaveData sys{};
+    const uint64_t card_serial = sl_load_be64(fmt.serial) ^ sl_load_be64(fmt.serial + 8) ^
+                                 sl_load_be64(fmt.serial + 16) ^ sl_load_be64(fmt.serial + 24);
+    sl_store_be64(sys.serial_number, card_serial);
     sys.serial_seed = serial_seed;
     sys.checksum = 0;
     sys.checksum = calc_crc32_bitwise(reinterpret_cast<u8*>(&sys), sizeof(SystemSaveData));
@@ -880,6 +886,44 @@ int preburst_check_card_character_import() {
     CHECK(preburst_card_ui_import_character(gci_folder_str.c_str(), 1, "card-le-dst", 3) == SL_OK);
     n = preburst_card_ui_list_characters("card-le-dst", entries, 4);
     CHECK(n == 3 && entries[2].slot == 3 && std::strcmp(entries[2].name, "Ash") == 0);
+
+    // 5d. Verify importing the Dolphin GCI folder via drag-and-drop sets the new card's 32-byte header serial so
+    // CARDGetSerialNo matches PSO_SYSTEM's SystemSaveData::serial_number (otherwise PSO reports a damaged save!).
+    uint64_t expected_gci_serial = 0;
+    {
+        const std::filesystem::path sys_gci_path = gci_folder / "8P-GPOE-PSO_SYSTEM.gci";
+        if (std::FILE* fp = std::fopen(sys_gci_path.string().c_str(), "rb")) {
+            std::vector<uint8_t> sys_bytes(SL_CARD_GCI_HEADER_SIZE + sizeof(CardSaveHeader) + sizeof(SystemSaveData));
+            const size_t got = std::fread(sys_bytes.data(), 1, sys_bytes.size(), fp);
+            std::fclose(fp);
+            CHECK(got == sys_bytes.size());
+            if (got == sys_bytes.size()) {
+                expected_gci_serial =
+                    sl_load_be64(sys_bytes.data() + SL_CARD_GCI_HEADER_SIZE + sizeof(CardSaveHeader) + 0x110);
+            }
+        }
+    }
+    sl_ui_event gci_drop{};
+    gci_drop.type = SL_UI_EVENT_DROP_FILE;
+    gci_drop.text = gci_folder_str.c_str();
+    CHECK(sl_ui_handle_event(&gci_drop) == 1);
+    sl_ui_frame_desc gci_fdesc{};
+    gci_fdesc.width = 1280;
+    gci_fdesc.height = 720;
+    gci_fdesc.delta_seconds = 1.0f / 60.0f;
+    CHECK(sl_ui_frame(&gci_fdesc) == SL_OK);
+    sl_ui_event gci_enter{};
+    gci_enter.type = SL_UI_EVENT_KEY;
+    gci_enter.code = SL_INPUT_KEY_RETURN;
+    gci_enter.down = 1;
+    CHECK(sl_ui_handle_event(&gci_enter) == 1);
+    CHECK(sl_ui_frame(&gci_fdesc) == SL_OK);
+    sl_card_image_info gci_card_info{};
+    CHECK(sl_memcard_store_info(store, "dolphin_card_a_test", &gci_card_info) == SL_MEMCARD_READY);
+    const uint64_t card_serial_xor = sl_load_be64(gci_card_info.serial) ^ sl_load_be64(gci_card_info.serial + 8) ^
+                                     sl_load_be64(gci_card_info.serial + 16) ^ sl_load_be64(gci_card_info.serial + 24);
+    CHECK(expected_gci_serial != 0);
+    CHECK(card_serial_xor == expected_gci_serial);
     std::filesystem::remove_all(gci_folder, ec);
 
     // 6. Render the Saves page with both the GameCube card manager and PSO character sections attached, and verify

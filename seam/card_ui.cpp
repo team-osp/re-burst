@@ -17,6 +17,7 @@ namespace {
 
 constexpr size_t pso_card_header_size = 0x2048;
 constexpr size_t pso_sys_payload_size = 0x11C;
+constexpr size_t pso_sys_serial_offset = 0x110;
 constexpr size_t pso_sys_seed_offset = 0x118;
 constexpr size_t pso_char_payload_size = 0x1156C;
 constexpr size_t pso_char_cipher_seed_offset = 0x11568;
@@ -1106,6 +1107,23 @@ void on_character_act(void*, const char* id, const char* value) {
     }
 }
 
+int pso_gci_serial_callback(void*, const sl_card_dir_entry* entry, const void* gci, size_t size,
+                            uint64_t* serial_no_out) {
+    if (!entry || !gci || !serial_no_out ||
+        size < SL_CARD_GCI_HEADER_SIZE + pso_card_header_size + pso_sys_payload_size)
+        return 0;
+    if (!entry_name_equals(*entry, pso_sys_file))
+        return 0;
+    const auto* blocks = static_cast<const uint8_t*>(gci) + SL_CARD_GCI_HEADER_SIZE;
+    const size_t blocks_size = size - SL_CARD_GCI_HEADER_SIZE;
+    int32_t seed = 0;
+    bool be = false;
+    if (!parse_system_seed(blocks, blocks_size, seed, be))
+        return 0;
+    *serial_no_out = sl_load_be64(blocks + pso_card_header_size + pso_sys_serial_offset);
+    return 1;
+}
+
 } // namespace
 
 extern "C" uint32_t preburst_card_ui_list_characters(const char* source, preburst_character_entry* out,
@@ -1124,6 +1142,7 @@ extern "C" void preburst_card_ui_register(uint32_t save_store_id) {
     const sl_save_store store{save_store_id};
     g_store = store;
     sl_memcard_ui_set_reset_callback([](void*) { preburst_card_request_soft_reset(); }, nullptr);
+    sl_memcard_ui_set_gci_serial_callback(pso_gci_serial_callback, nullptr);
     (void)sl_memcard_ui_register(store);
     if (g_char_section.id) {
         (void)sl_ui_remove_page_section(g_char_section);
@@ -1164,6 +1183,7 @@ extern "C" void preburst_card_ui_unregister(void) {
             (void)sl_ui_remove_drop_handler(g_char_drop);
         if (g_char_section.id)
             (void)sl_ui_remove_page_section(g_char_section);
+        sl_memcard_ui_set_gci_serial_callback(nullptr, nullptr);
         sl_memcard_ui_set_reset_callback(nullptr, nullptr);
         sl_memcard_ui_unregister();
     }
