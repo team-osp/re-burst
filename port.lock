@@ -1028,19 +1028,6 @@
       "unit": "psov3/pso/object/TDeadSpot"
     },
     {
-      "address": ".text:0x800811AC",
-      "begin": 9019,
-      "blob": "6344062b31a204ddc14f38c7ad93584fd539e8c5",
-      "end": 9313,
-      "file": "override/TEF_LensFlare_is_player_out_of_range.cpp",
-      "kind": "enhancement",
-      "module": "psov3",
-      "source": "src/pso/effect/TEF_LensFlare.cpp",
-      "symbol": "is_player_out_of_range__13TEF_LensFlareFf",
-      "text_sha256": "997855cefa2157cf0fe3f5a29c9564734dd0d0ae9de79c8901a1b07de65e7763",
-      "unit": "psov3/pso/effect/TEF_LensFlare"
-    },
-    {
       "address": ".text:0x800812D0",
       "begin": 1851,
       "blob": "6344062b31a204ddc14f38c7ad93584fd539e8c5",
