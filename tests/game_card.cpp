@@ -844,6 +844,44 @@ int preburst_check_card_character_import() {
           std::strcmp(entries[1].summary, "HUmar | Lv 42 | Skyly") == 0);
     std::filesystem::remove(be_raw_path, ec);
 
+    // 5c. Export card-src (BE) files into a Dolphin GCI Folder and verify listing & importing characters directly
+    // from BOTH the folder path and the PSO_CHARACTER.gci file path (sibling PSO_SYSTEM.gci auto-discovery).
+    const std::filesystem::path gci_folder = std::filesystem::path(PREBURST_INTEGRITY_DIR) / "dolphin_card_a_test";
+    std::filesystem::remove_all(gci_folder, ec);
+    std::filesystem::create_directories(gci_folder, ec);
+    struct ExportFolderCtx {
+        const std::filesystem::path* dir;
+        int written = 0;
+    } exp_ctx{&gci_folder, 0};
+    (void)sl_memcard_store_files(
+        store, "card-src",
+        [](void* user, uint32_t, const sl_card_dir_entry* entry, const void* gci, size_t size) -> int {
+            auto* c = static_cast<ExportFolderCtx*>(user);
+            char fn[64];
+            std::snprintf(fn, sizeof fn, "%.2s-%.4s-%.32s.gci", reinterpret_cast<const char*>(entry->maker_code),
+                          reinterpret_cast<const char*>(entry->game_code),
+                          reinterpret_cast<const char*>(entry->file_name));
+            const std::filesystem::path outp = (*c->dir) / fn;
+            if (std::FILE* fp = std::fopen(outp.string().c_str(), "wb")) {
+                if (std::fwrite(gci, 1, size, fp) == size)
+                    ++c->written;
+                std::fclose(fp);
+            }
+            return 0;
+        },
+        &exp_ctx);
+    CHECK(exp_ctx.written >= 2);
+    const std::string gci_folder_str = gci_folder.string();
+    const std::string gci_char_str = (gci_folder / "8P-GPOE-PSO_CHARACTER.gci").string();
+    n = preburst_card_ui_list_characters(gci_folder_str.c_str(), entries, 4);
+    CHECK(n == 1 && entries[0].slot == 1 && std::strcmp(entries[0].name, "Ash") == 0);
+    n = preburst_card_ui_list_characters(gci_char_str.c_str(), entries, 4);
+    CHECK(n == 1 && entries[0].slot == 1 && std::strcmp(entries[0].name, "Ash") == 0);
+    CHECK(preburst_card_ui_import_character(gci_folder_str.c_str(), 1, "card-le-dst", 3) == SL_OK);
+    n = preburst_card_ui_list_characters("card-le-dst", entries, 4);
+    CHECK(n == 3 && entries[2].slot == 3 && std::strcmp(entries[2].name, "Ash") == 0);
+    std::filesystem::remove_all(gci_folder, ec);
+
     // 6. Render the Saves page with both the GameCube card manager and PSO character sections attached, and verify
     // dropping a PSO .raw card image opens the confirmation prompt without modifying existing cards until chosen.
     CHECK(sl_ui_select_page(sl_ui_find_page("Saves")) == SL_OK);
