@@ -106,7 +106,6 @@ constexpr const char* pso_port_rcss = R"RCSS(
     font-weight: 600;
 }
 .plain #sheet.compact {
-    background-color: #061224d8;
     box-shadow: none;
     border-color: #5cd8ff66;
 }
