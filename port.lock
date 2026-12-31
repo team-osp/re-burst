@@ -3290,6 +3290,19 @@
       "unit": "psov3/pso/ui/chat/TWindowChat"
     },
     {
+      "address": ".text:0x802473C8",
+      "begin": 10084,
+      "blob": "cc4fa2b66f210caf0c7d295bfcfdc42bce3402c1",
+      "end": 11672,
+      "file": "override/TWindowChat_handle_dpad_shortcuts.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/chat/TWindowChat.cpp",
+      "symbol": "handle_dpad_shortcuts__11TWindowChatFv",
+      "text_sha256": "029076edce6c9c1986a008b084e268212c411f7f7f93567b7d3eb9cd58573bac",
+      "unit": "psov3/pso/ui/chat/TWindowChat"
+    },
+    {
       "address": ".text:0x80247AB0",
       "begin": 4405,
       "blob": "cc4fa2b66f210caf0c7d295bfcfdc42bce3402c1",

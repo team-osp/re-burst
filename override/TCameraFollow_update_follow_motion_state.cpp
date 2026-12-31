@@ -2,6 +2,7 @@
 // Optional modern right-stick (C-Stick) free camera (port.input.free_camera, seam/camera_mouse.cpp).
 // When the setting is off, runs the console's exact follow motion logic. When on, each viewport steers yaw/pitch with
 // its own controller port's C-Stick and skips automatic idle/moving recentering while L continues to recenter.
+// While a menu is open the C-Stick belongs to it, as on the console, and the camera holds still behind it.
 #include "preburst_seam.h"
 
 void TCameraFollow::update_follow_motion_state() {
@@ -16,7 +17,8 @@ void TCameraFollow::update_follow_motion_state() {
         s32 next_yaw = yaw;
         f32 next_y = eye_offset.y;
         f32 next_z = eye_offset.z;
-        if (preburst_camera_free_step(view, port, close_up, &next_yaw, &next_y, &next_z) != 0) {
+        s32 menu_open = preburst_windows_cursor_menu_open(port) || (player != NULL && player->is_controls_locked());
+        if (preburst_camera_free_step(view, port, close_up, menu_open, &next_yaw, &next_y, &next_z) != 0) {
             idle_frames = 0;
             yaw = next_yaw;
             set_target_yaw(next_yaw);
