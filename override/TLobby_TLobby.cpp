@@ -7,13 +7,13 @@ TLobby::TLobby(TObject *parent) : TObject(parent) {
 
     lobby_init_hook();
     m_name = lobby_class_name;
-    join_lobby_controller = this;
-    card_list_window = 0;
-    download_list_window = 0;
-    list_window = 0;
+    instance = this;
+    info_window = 0;
+    description_window = 0;
+    selection_list_window = 0;
     lobby_player_construction_window = 0;
     current_dialog_window = 0;
-    join_entry_window_obj = 0;
+    message_window = 0;
     TLobby_warp_menu_window = NULL;
     lobby_submenu_window = NULL;
     lobby_make_team_menu_window = NULL;
@@ -27,14 +27,14 @@ TLobby::TLobby(TObject *parent) : TObject(parent) {
     pending_member_count = 0;
     deferred_player_setup_state = DEFERRED_SETUP_NONE;
     lobby_state = LOBBY_STATE_IDLE;
-    join_state_flag = 1;
+    udp_disabled = 1;
     date_seconds = 0;
     event_theme_id = LOBBY_EVENT_NONE;
-    card_list_selected_index = 0;
-    idle_timeout_active = 0;
+    described_entry_index = 0;
+    idle_timeout_expired = 0;
     block_number = 0;
     lobby_number = 0;
-    join_lobby_idle_timer = 0;
+    connection_lost_timer = 0;
     lobby_block_high = 0;
     login_pending_flag = 1;
     connection_lost = 0;
@@ -45,13 +45,13 @@ TLobby::TLobby(TObject *parent) : TObject(parent) {
     memset(lobby_room_title, 0, sizeof(lobby_room_title));
     memset(lobby_player_names, 0, sizeof(lobby_player_names));
     memset(lobby_player_status_records, 0, sizeof(lobby_player_status_records));
-    protocol = new TProtocol(this, 0x36, current_language, init_serial_access(), get_access_key_input_buffer(),
+    protocol = new TProtocol(this, 0x36, current_language, get_serial_number_string(), get_access_key_input_buffer(),
                              get_password_input_buffer());
     protocol_instance = protocol;
     protocol->m_recv_handlers.handle_unused_login = handle_regist_check;
     protocol_instance->m_recv_handlers.handle_03_recv_regist = handle_register_name_result;
     protocol_instance->m_recv_handlers.handle_04_recv_login = handle_login_result;
-    protocol_instance->m_recv_handlers.handle_05_recv_logout = queue_static_object_destruction;
+    protocol_instance->m_recv_handlers.handle_05_recv_logout = handle_logout;
     protocol_instance->m_recv_handlers.handle_06_recv_chat = NULL;
     protocol_instance->m_recv_handlers.handle_01_recv_error = handle_error;
     protocol_instance->m_recv_handlers.handle_07_A0_A1_recv_dir_list = open_ship_block_select_menu;
@@ -75,7 +75,7 @@ TLobby::TLobby(TObject *parent) : TObject(parent) {
     protocol_instance->m_recv_handlers.handle_95_request_character_data_packet = send_selected_character;
     protocol_instance->m_recv_handlers.send_96_unused = send_position_update;
     protocol_instance->m_recv_handlers.handle_97_checksum_reply_packet = handle_checksum_reply;
-    protocol_instance->m_recv_handlers.handle_B1_current_time_packet = reset_lobby_state;
+    protocol_instance->m_recv_handlers.handle_B1_current_time_packet = handle_server_time;
     protocol_instance->m_recv_handlers.handle_C0_choice_search_option_packet = handle_choice_search_options;
     protocol_instance->m_recv_handlers.handle_C4_choice_search_reply_packet = handle_choice_search_results;
     protocol_instance->m_recv_handlers.handle_A2_recv_quest_menu_list = copy_quest_list_data;
@@ -86,17 +86,16 @@ TLobby::TLobby(TObject *parent) : TObject(parent) {
     protocol_instance->m_recv_handlers.handle_A5_recv_quest_info = show_card_list_message;
     protocol_instance->m_recv_handlers.handle_A6_recv_vm_download_head = TQuestVmDownLoadServer::begin_file_download;
     protocol_instance->m_recv_handlers.handle_A7_recv_vm_download = TQuestVmDownLoadServer::receive_file_chunk;
-    protocol_instance->m_recv_handlers.handle_B0_recv_emergency_call = disable_window_flags;
+    protocol_instance->m_recv_handlers.handle_B0_recv_emergency_call = append_local_client_message;
     protocol_instance->m_recv_handlers.handle_1F_recv_text_list = open_information_list;
     protocol_instance->m_recv_handlers.handle_88_player_arrow_color_list_packet = apply_arrow_colors;
-    protocol_instance->m_recv_handlers.handle_C5_player_challenge_data_packet = copy_player_records;
+    protocol_instance->m_recv_handlers.handle_C5_player_challenge_data_packet = store_lobby_player_status_records;
     protocol_instance->m_recv_handlers.handle_D3_execute_trade_packet = handle_trade_received_items;
     protocol_instance->m_recv_handlers.handle_D4_trade_result_packet = handle_trade_result;
     protocol_instance->m_recv_handlers.handle_D1_advance_trade_state_packet = apply_trade_items;
     protocol_instance->m_recv_handlers.handle_D8_infoboard_packet = handle_info_board;
     protocol_instance->m_recv_handlers.handle_DA_lobby_event_packet = set_lobby_event_theme;
-    protocol_instance->m_recv_handlers.handle_AB_quest_stats_response_packet =
-        (recv_packet_handler_handle_AB_quest_stats_response_packet)create_quest_stats_thread;
+    protocol_instance->m_recv_handlers.handle_AB_quest_stats_response_packet = create_quest_stats_thread;
     lobby_challenge_mode = 0;
     online_split_on_lobby_init();
 }

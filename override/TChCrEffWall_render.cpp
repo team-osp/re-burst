@@ -45,13 +45,13 @@ void TChCrEffWall::render() {
             const f32 x = wall_period * (f32)k;
             if (k != 0 && k != 1 && x < columns[1] && x + wall_wide > columns[0]) {
                 for (i = 0; i < 2; i++) {
-                    const vec2f at = {x, creation_effwall_sprite_position_table[i].y};
+                    const NJS_POINT2 at = {x, creation_effwall_sprite_position_table[i].y};
                     draw_default_sprite(i + 10, &at, -9935.0f);
                 }
             }
             if (k != 0 && x + wall_wide < columns[1] && x + wall_wide + wall_narrow > columns[0]) {
                 for (i = 2; i < ARRAY_COUNT(creation_effwall_sprite_position_table); i++) {
-                    const vec2f at = {x + creation_effwall_sprite_position_table[i].x,
+                    const NJS_POINT2 at = {x + creation_effwall_sprite_position_table[i].x,
                                       creation_effwall_sprite_position_table[i].y};
                     draw_default_sprite(i + 10, &at, -9935.0f);
                 }

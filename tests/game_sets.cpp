@@ -193,10 +193,10 @@ void check_layout(s32 floor, const std::vector<uint8_t>& objects, const std::vec
     std::vector<u8> quest = quest_records(floor, objects, enemies);
     const std::vector<u8> sent = quest;
     quest_dat_buffer = quest.data();
-    if (TLobby::handle_msg_type1(floor) != 1)
-        fail("handle_msg_type1 finds no object record");
-    if (TLobby::handle_msg_type2(floor) != 1)
-        fail("handle_msg_type2 finds no enemy record");
+    if (load_quest_object_sets(floor) != 1)
+        fail("load_quest_object_sets finds no object record");
+    if (load_quest_enemy_sets(floor) != 1)
+        fail("load_quest_enemy_sets finds no enemy record");
     quest_dat_buffer = nullptr;
     if (quest != sent)
         fail("the readers changed the quest's bytes");

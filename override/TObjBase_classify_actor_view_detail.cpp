@@ -14,7 +14,8 @@
 #include "preburst_seam.h"
 
 s32 TObjBase::classify_actor_view_detail(f32 near_depth, f32 far_depth, f32 radius) {
-    ViewProbe probe;
+    f32 screen[2];
+    Vec view;
     f32 z;
     int beyond;
     if (this->m_flags & RENDERING_SHADOWS) {
@@ -33,8 +34,8 @@ s32 TObjBase::classify_actor_view_detail(f32 near_depth, f32 far_depth, f32 radi
     if (TMainTask::get_render_pass() == 1) {
         return visibility;
     }
-    transform_point_by_current_matrix(&position.x, &probe.point);
-    const Vec centre = probe.point;
+    transform_point_by_current_matrix(&position.x, &view);
+    const Vec centre = view;
     const auto near_actor = [&]() {
         if (preburst_distance_near(this, &centre.x, radius)) {
             return 1;
@@ -48,7 +49,7 @@ s32 TObjBase::classify_actor_view_detail(f32 near_depth, f32 far_depth, f32 radi
         }
         return 0;
     };
-    z = probe.point.z;
+    z = view.z;
     if (z > 0.0f) {
         if (!near_actor()) {
             visibility = 0;
@@ -64,12 +65,12 @@ s32 TObjBase::classify_actor_view_detail(f32 near_depth, f32 far_depth, f32 radi
         visibility = 0;
         return 0;
     }
-    if (probe.point.x < 0.0f) {
-        probe.point.x = __fmadds(camera_right.x, radius, position.x);
-        probe.point.y = __fmadds(camera_right.y, radius, position.y);
-        probe.point.z = __fmadds(camera_right.z, radius, position.z);
-        project_world_to_screen(0, &probe.point, probe.screen);
-        if (probe.screen[0] < 0.0f && !preburst_distance_on_screen(this, probe.screen[0], 0.0f, 640.0f)) {
+    if (view.x < 0.0f) {
+        view.x = __fmadds(camera_right.x, radius, position.x);
+        view.y = __fmadds(camera_right.y, radius, position.y);
+        view.z = __fmadds(camera_right.z, radius, position.z);
+        project_world_to_screen(0, &view, screen);
+        if (screen[0] < 0.0f && !preburst_distance_on_screen(this, screen[0], 0.0f, 640.0f)) {
             if (!near_actor()) {
                 visibility = 0;
                 return 0;
@@ -77,11 +78,11 @@ s32 TObjBase::classify_actor_view_detail(f32 near_depth, f32 far_depth, f32 radi
             preburst_distance_differs();
         }
     } else {
-        probe.point.x = __fnmsubs(camera_right.x, radius, position.x);
-        probe.point.y = __fnmsubs(camera_right.y, radius, position.y);
-        probe.point.z = __fnmsubs(camera_right.z, radius, position.z);
-        project_world_to_screen(0, &probe.point, probe.screen);
-        if (probe.screen[0] > 640.0f && !preburst_distance_on_screen(this, probe.screen[0], 0.0f, 640.0f)) {
+        view.x = __fnmsubs(camera_right.x, radius, position.x);
+        view.y = __fnmsubs(camera_right.y, radius, position.y);
+        view.z = __fnmsubs(camera_right.z, radius, position.z);
+        project_world_to_screen(0, &view, screen);
+        if (screen[0] > 640.0f && !preburst_distance_on_screen(this, screen[0], 0.0f, 640.0f)) {
             if (!near_actor()) {
                 visibility = 0;
                 return 0;

@@ -327,12 +327,6 @@ category = "GX"
 kind = "types"
 note = "the game's unit, which includes dolphin/gx.h as the original does; the game's GXTlutRegion table, GXFifoObj pointers and GXRenderModeObj, its data"
 
-[file.tree_src_pso_boss_derolle_DisplayCopyFilter_cpp]
-path = "build/sl_port/tree/src/pso/boss/derolle/DisplayCopyFilter.cpp"
-category = "GX"
-kind = "types"
-note = "the game's unit, which includes dolphin/gx/GXFrameBuffer.h as the original does, for its declarations' types; its code names nothing of GX"
-
 [file.tree_src_pso_camera_TCamera_cpp]
 path = "build/sl_port/tree/src/pso/camera/TCamera.cpp"
 category = "GX"
@@ -351,17 +345,17 @@ category = "GX"
 kind = "types"
 note = "the game's unit, which includes dolphin/gx/GXBump.h as the original does, for its declarations' types; its code names nothing of GX"
 
+[file.tree_src_pso_effect_TEffIndirectFrameSet_cpp]
+path = "build/sl_port/tree/src/pso/effect/TEffIndirectFrameSet.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"
+
 [file.tree_src_pso_effect_TIndirectEffectDrawTask_cpp]
 path = "build/sl_port/tree/src/pso/effect/TIndirectEffectDrawTask.cpp"
 category = "GX"
 kind = "types"
 note = "the game's unit, which includes dolphin/gx/GXGeometry.h and dolphin/gx/GXTev.h as the original does; declares its static set_tex_coord_gen with GXTexCoordID, GXTexGenType and GXTexGenSrc, as the original does; the function is an override with an empty body (override/TIndirectEffectDrawTask_set_tex_coord_gen.cpp)"
-
-[file.tree_src_pso_effect_particle_EffectRender_cpp]
-path = "build/sl_port/tree/src/pso/effect/particle/EffectRender.cpp"
-category = "GX"
-kind = "types"
-note = "the game's unit, which includes dolphin/gx/GXFrameBuffer.h as the original does, for its declarations' types; its code names nothing of GX"
 
 [file.tree_src_pso_effect_particle_TEffIndFramePoly_cpp]
 path = "build/sl_port/tree/src/pso/effect/particle/TEffIndFramePoly.cpp"
@@ -387,11 +381,17 @@ category = "GX"
 kind = "types"
 note = "the game's unit, which includes dolphin/gx/GXCull.h, dolphin/gx/GXFrameBuffer.h, dolphin/gx/GXGeometry.h, dolphin/gx/GXLighting.h, dolphin/gx/GXManage.h, dolphin/gx/GXPixel.h, dolphin/gx/GXTev.h, dolphin/gx/GXTransform.h and dolphin/gx/GXVert.h as the original does, for its declarations' types; its code names nothing of GX"
 
-[file.tree_src_pso_render_GinjaMotionDraw_cpp]
-path = "build/sl_port/tree/src/pso/render/GinjaMotionDraw.cpp"
+[file.tree_src_pso_render_DisplayCopyFilter_cpp]
+path = "build/sl_port/tree/src/pso/render/DisplayCopyFilter.cpp"
 category = "GX"
 kind = "types"
-note = "the game's unit, which includes dolphin/gx/GXTransform.h as the original does, for its declarations' types; its code names nothing of GX"
+note = "the game's unit, which includes dolphin/gx/GXFrameBuffer.h as the original does, for its declarations' types; its code names nothing of GX"
+
+[file.tree_src_pso_render_GinjaRenderTarget_cpp]
+path = "build/sl_port/tree/src/pso/render/GinjaRenderTarget.cpp"
+category = "GX"
+kind = "types"
+note = "the game's unit, which includes dolphin/gx.h as the original does, for its declarations' types; its code names nothing of GX"
 
 [file.tree_src_pso_render_ScreenSpriteDraw_cpp]
 path = "build/sl_port/tree/src/pso/render/ScreenSpriteDraw.cpp"

@@ -3,7 +3,7 @@
 // them (seam/musyx.c), with each file's size from the game's own table. Everything else is the game's.
 #include "preburst_seam.h"
 
-void SoundControlState::update_sound_bank_load() {
+void TSeSound::update_sound_bank_load() {
     s32 i;
     s32 j;
     s32 pos;
@@ -23,7 +23,7 @@ void SoundControlState::update_sound_bank_load() {
     }
     if (pos == -1) {
         route_pos = 0;
-        start_sound_bank_load(route[route_pos]);
+        LoadBankAFS(route[route_pos]);
         return;
     }
     errors = 0;
@@ -49,54 +49,61 @@ void SoundControlState::update_sound_bank_load() {
             }
         }
     }
-    if (errors == 0 && active != 0 && active == done) {
-        for (j = 0; j < ARRAY_COUNT(bank_file_handles); j++) {
-            if (bank_file_handles[j] != NULL) {
-                ADXF_Close(bank_file_handles[j]);
-                bank_file_handles[j] = NULL;
-            }
+    if (errors != 0) {
+        return;
+    }
+    if (active == 0) {
+        return;
+    }
+    if (active != done) {
+        return;
+    }
+    for (j = 0; j < ARRAY_COUNT(bank_file_handles); j++) {
+        if (bank_file_handles[j] != NULL) {
+            ADXF_Close(bank_file_handles[j]);
+            bank_file_handles[j] = NULL;
         }
-        clear_player_slot_tables(-1);
-        id = route[route_pos];
-        for (i = 0; i < 4; i++) {
+    }
+    clear_player_slot_tables(-1);
+    id = route[route_pos];
+    for (i = 0; i < 4; i++) {
 #if defined(__DREAMCAST__)
-            if (i == 3 && ents[id].file_data[3] == 0)
-                continue;
+        if (i == 3 && ents[id].file_data[3] == 0)
+            continue;
 #endif
-            file = ents[id].file_index[i];
-            crc = calculate_crc16_ccitt((const u8 *)ents[id].file_data[i], sound_bank_file_sizes[file]);
-            if (crc != sound_bank_file_crc16[file]) {
-                return;
-            }
-        }
-#if defined(__DREAMCAST__)
-        if (ents[id].file_data[3] == 0) {
-            preburst_musyx_push_afs_samp(ents[id].file_data[0], sound_bank_file_sizes[ents[id].file_index[0]],
-                                         sound_bank_group_ids[id], ents[id].file_index[3],
-                                         musyx_sdir_buffers[ents[id].file_index[2] / 4],
-                                         sound_bank_file_sizes[sound_bank_file_indices[ents[id].file_index[2] / 4][2]],
-                                         ents[id].file_data[1], sound_bank_file_sizes[ents[id].file_index[1]]);
-        } else
-#endif
-            preburst_musyx_push(ents[id].file_data[0], sound_bank_file_sizes[ents[id].file_index[0]],
-                                sound_bank_group_ids[id], ents[id].file_data[3],
-                                musyx_sdir_buffers[ents[id].file_index[2] / 4],
-                                sound_bank_file_sizes[sound_bank_file_indices[ents[id].file_index[2] / 4][2]],
-                                ents[id].file_data[1], sound_bank_file_sizes[ents[id].file_index[1]]);
-        stack[depth + 1] = id;
-        depth++;
-        if (ents[id].file_data[3] != 0) {
-            xfree(ents[id].file_data[3]);
-            ents[id].file_data[3] = 0;
-        }
-        route_pos++;
-        if (route[route_pos] >= 0) {
-            start_sound_bank_load(route[route_pos]);
+        file = ents[id].file_index[i];
+        crc = calculate_crc16_ccitt((const u8 *)ents[id].file_data[i], sound_bank_file_sizes[file]);
+        if (crc != sound_bank_file_crc16[file]) {
             return;
         }
-        group_state = next_group_state;
-        route = NULL;
-        route_pos = -1;
-        load_state = SOUND_LOAD_READY;
     }
+#if defined(__DREAMCAST__)
+    if (ents[id].file_data[3] == 0) {
+        preburst_musyx_push_afs_samp(ents[id].file_data[0], sound_bank_file_sizes[ents[id].file_index[0]],
+                                     sound_bank_group_ids[id], ents[id].file_index[3],
+                                     musyx_sdir_buffers[ents[id].file_index[2] / 4],
+                                     sound_bank_file_sizes[sound_bank_file_indices[ents[id].file_index[2] / 4][2]],
+                                     ents[id].file_data[1], sound_bank_file_sizes[ents[id].file_index[1]]);
+    } else
+#endif
+        preburst_musyx_push(ents[id].file_data[0], sound_bank_file_sizes[ents[id].file_index[0]],
+                            sound_bank_group_ids[id], ents[id].file_data[3],
+                            musyx_sdir_buffers[ents[id].file_index[2] / 4],
+                            sound_bank_file_sizes[sound_bank_file_indices[ents[id].file_index[2] / 4][2]],
+                            ents[id].file_data[1], sound_bank_file_sizes[ents[id].file_index[1]]);
+    stack[depth + 1] = id;
+    depth++;
+    if (ents[id].file_data[3] != 0) {
+        xfree(ents[id].file_data[3]);
+        ents[id].file_data[3] = 0;
+    }
+    route_pos++;
+    if (route[route_pos] >= 0) {
+        LoadBankAFS(route[route_pos]);
+        return;
+    }
+    group_state = next_group_state;
+    route = NULL;
+    route_pos = -1;
+    load_state = SOUND_LOAD_READY;
 }

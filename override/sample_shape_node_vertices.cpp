@@ -5,7 +5,7 @@
 #include "preburst_seam.h"
 #include "ginja/ChunkModelDraw.h"
 
-void sample_shape_node_vertices(void **src, void **dst) {
+void sample_shape_node_vertices(u32 **src, u32 **dst) {
     if (preburst_chunk_shape_on_kit())
         *dst = *src;
     else

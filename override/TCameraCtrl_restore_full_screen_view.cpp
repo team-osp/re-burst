@@ -4,7 +4,7 @@
 
 void TCameraCtrl::restore_full_screen_view() {
     if (!is_split_screen()) {
-        saved_view_params.copy_view_state(&TCameraCtrl::view_params);
+        saved_view_params = view_params;
         set_screen_center(320.0f, 240.0f);
         preburst_draw_scissor_offset(0, 0);
         preburst_draw_scissor(0, 0, 640, 480);

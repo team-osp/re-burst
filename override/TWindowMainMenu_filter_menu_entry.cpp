@@ -3,7 +3,7 @@
 // player's main menu filters Trade accurately.
 s32 TWindowMainMenu::filter_menu_entry(s16 *id, s32 *enabled) {
     TObjPlayer *player = get_player_by_client_id(this->client_index);
-    CharacterAppearanceFields *p;
+    disp_data_part2 *p;
     s32 area;
     if (player == NULL) {
         return 0;
@@ -36,7 +36,7 @@ s32 TWindowMainMenu::filter_menu_entry(s16 *id, s32 *enabled) {
         }
         break;
     case MAIN_MENU_ITEM_TECHNIQUE:
-        if (p->classFlags & CLASS_FLAG_ANDROID) {
+        if (p->class_flags & CLASS_FLAG_ANDROID) {
             return 0;
         }
         if (area == AREA_LOBBY || area == AREA_PIONEER2_EP1 || area == AREA_PIONEER2_EP2) {
@@ -49,7 +49,7 @@ s32 TWindowMainMenu::filter_menu_entry(s16 *id, s32 *enabled) {
         }
         break;
     case MAIN_MENU_ITEM_SIMPLE_MAIL:
-        if (get_main_phase() != MAIN_PHASE_ONLINE && TLobby::get_short_mail_ctrl() <= 0) {
+        if (get_main_phase() != MAIN_PHASE_ONLINE && get_short_mail_entry_count() <= 0) {
             *enabled = 0;
         }
         break;

@@ -3,9 +3,15 @@
 #include "online_split.h"
 
 void update_periodic_tick() {
-    if ((lobby_state_flags & LOBBY_STATE_FLAG_KEEPALIVE) && ((actor_frame_tick % 900) == 0) &&
-        (TLobby::protocol_instance != NULL)) {
-        TLobby::protocol_instance->send_keepalive();
-        online_split_send_keepalive_all();
+    if (!(lobby_state_flags & LOBBY_STATE_FLAG_KEEPALIVE)) {
+        return;
     }
+    if ((actor_frame_tick % 900) != 0) {
+        return;
+    }
+    if (TLobby::protocol_instance == NULL) {
+        return;
+    }
+    TLobby::protocol_instance->send_keepalive();
+    online_split_send_keepalive_all();
 }

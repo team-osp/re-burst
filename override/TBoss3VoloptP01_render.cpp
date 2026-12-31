@@ -24,14 +24,14 @@ void TBoss3VoloptP01::render() {
                 draw_chunk_model(model->child->model);
             } else {
                 if (flags & BEHAVIOR_FLAG_PRIMARY_ATTACKING) {
-                    preburst_models_store8(&volopt_p01_breakup_color_ptr[7],
+                    preburst_models_store8(((const u8 *)volopt_p01_breakup_material) + 7,
                                            255.0f * fabs_float(sin_table_lookup(pulse_angle)));
-                    preburst_models_store8(&volopt_p01_breakup_color_ptr[4], 0);
-                    preburst_models_store8(&volopt_p01_breakup_color_ptr[5], 0);
+                    preburst_models_store8(((const u8 *)volopt_p01_breakup_material) + 4, 0);
+                    preburst_models_store8(((const u8 *)volopt_p01_breakup_material) + 5, 0);
                 } else {
-                    preburst_models_store8(&volopt_p01_breakup_color_ptr[7], 0);
-                    preburst_models_store8(&volopt_p01_breakup_color_ptr[4], 0xCC);
-                    preburst_models_store8(&volopt_p01_breakup_color_ptr[5], 0xFF);
+                    preburst_models_store8(((const u8 *)volopt_p01_breakup_material) + 7, 0);
+                    preburst_models_store8(((const u8 *)volopt_p01_breakup_material) + 4, 0xCC);
+                    preburst_models_store8(((const u8 *)volopt_p01_breakup_material) + 5, 0xFF);
                 }
                 draw();
             }

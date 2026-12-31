@@ -1,7 +1,7 @@
 // sonar-override: psov3 .text:0x802A1324 change
 // Online split-screen: skip the opening movie when creating a character from Multi Mode Character Select in Online
 // Mode (get_data() == 0, get_mode_data() == 1), matching Offline Multi Mode character creation.
-TOpeningMovie::TOpeningMovie() : TObject(tl_01) {
+TPrologue::TPrologue() : TObject(tl_01) {
     update_menu_cursor();
     if ((TAdSelectGameModeGC::get_mode_data() == 1) &&
         ((TAdSinglePlyChrSelectGC::get_data() == 1) ||

@@ -5,7 +5,7 @@
 // written. Everything else is the game's. Nothing retires it: it is the seam of a write into a model.
 #include "preburst_seam.h"
 void TObjEneRe7Berura::render() {
-    RenderFadeState *fade;
+    TCloseUpAlpha *fade;
     s32 visible;
     s32 cam;
     s32 i;
@@ -45,9 +45,9 @@ void TObjEneRe7Berura::render() {
                 re7_berura_detached_part_states[i].hide();
             }
         }
-        preburst_models_store32(berura_node_matrix_ptr_a, node2_color);
-        preburst_models_store16(&berura_node_matrix_ptr_b[0], node1_color);
-        preburst_models_store16(&berura_node_matrix_ptr_b[1], node1_color >> 16);
+        preburst_models_store32(berura_node2_diffuse, node2_color);
+        preburst_models_store16(&berura_node1_diffuse[0], node1_color);
+        preburst_models_store16(&berura_node1_diffuse[1], node1_color >> 16);
         belra_uv_animation_buffer->scroll_uvs(texture_scroll, 0);
         fade = &camera_fades[cam];
         fade->update();
@@ -72,7 +72,7 @@ void TObjEneRe7Berura::render() {
             if (cam != 0) {
                 re7_berura_demo_flag = 0;
                 berura_demo_flag = 0;
-                fade->set_flags_and_apply_damage_color();
+                fade->begin_fade_render();
                 draw_arms = 1;
                 if (defer_render() != 0) {
                     draw_arms = 0;
@@ -82,7 +82,7 @@ void TObjEneRe7Berura::render() {
                     draw();
                     set_chunk_model_node_callback(0);
                 }
-                fade->clear_flag_and_notify();
+                fade->end_fade_render();
             } else {
                 set_chunk_model_node_callback(demo_frame_callback);
                 if (visible == 1) {
@@ -97,7 +97,7 @@ void TObjEneRe7Berura::render() {
             berura_node_saved_render_flags = 0;
             if (status_flags & BERURA_BODY_FADE) {
                 if (body_fade.has_visible_opacity()) {
-                    body_fade.set_flags_and_apply_damage_color();
+                    body_fade.begin_fade_render();
                     draw_body = 1;
                     if (defer_render() != 0) {
                         draw_body = 0;
@@ -107,14 +107,14 @@ void TObjEneRe7Berura::render() {
                         draw();
                         set_chunk_model_node_callback(0);
                     }
-                    body_fade.clear_flag_and_notify();
+                    body_fade.end_fade_render();
                 }
             } else if (cam != 0) {
-                fade->set_flags_and_apply_damage_color();
+                fade->begin_fade_render();
                 set_chunk_model_node_callback(advance_state);
                 draw();
                 set_chunk_model_node_callback(0);
-                fade->clear_flag_and_notify();
+                fade->end_fade_render();
             } else if (visible == 1) {
                 draw();
             } else {

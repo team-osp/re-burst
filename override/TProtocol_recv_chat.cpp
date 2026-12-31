@@ -2,7 +2,7 @@
 // Online split-screen: deduplicate inbound 0x06 chat on Seat 0 so chat balloons and log lines never appear N times.
 #include "online_split.h"
 
-void TProtocol::recv_chat(packet &pkt) {
+void TProtocol::RcvChat(packet &pkt) {
     TMessageBox tmp = as(TMessageBox &, pkt);
     tmp.bswap();
     if (!online_split_should_dispatch_inbound_chat_or_msg(this)) {

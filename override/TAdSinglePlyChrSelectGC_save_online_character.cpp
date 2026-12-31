@@ -33,7 +33,7 @@ s32 TAdSinglePlyChrSelectGC::save_online_character(void) {
             render_frame();
             render_tick();
         }
-        if (TAdPlayerLoadGC::find_card_file(character_save_card_slot, pso_character_card_filename.filename) !=
+        if (TAdPlayerLoadGC::find_card_file(character_save_card_slot, pso_character_card_filename) !=
             MEMCARD_RESULT_OK) {
             if (get_game_mode() == 1) {
                 TLobby::disconnect_protocol();
@@ -43,7 +43,7 @@ s32 TAdSinglePlyChrSelectGC::save_online_character(void) {
         obj = character_save_file_block_count << 13;
         buf = (u8 *)alloc(obj);
         memset(buf, 0, obj);
-        while (start_memcard_read(character_save_card_slot, pso_character_card_filename.filename, buf,
+        while (start_memcard_read(character_save_card_slot, pso_character_card_filename, buf,
                                   character_save_file_block_count) != 0) {
             if (TAdPlayerLoadGC::probe_card_slot(character_save_card_slot) != 1) {
                 if (get_game_mode() == 1) {
@@ -124,15 +124,14 @@ s32 TAdSinglePlyChrSelectGC::save_online_character(void) {
                 if (get_game_mode() == 0) {
                     s32 i;
                     TPlyInventoryItem *p;
-                    p = reinterpret_cast<TPlyCharData *>(card_character_save_buffer->get_selected_slot())
-                            ->m_inventory.get_items();
+                    p = card_character_save_buffer->get_selected_slot()->chardata.get_items();
                     for (i = 0; i < 30; i++) {
                         p->clear();
                         p++;
                     }
                     {
-                        u8 *s = (u8 *)card_character_save_buffer->get_selected_slot();
-                        *s = 0;
+                        TPlyCharData *saved = &card_character_save_buffer->get_selected_slot()->chardata;
+                        saved->m_num_items = 0;
                     }
                     {
                         CharacterSaveRecord *q = card_character_save_buffer->get_selected_record();
@@ -141,7 +140,7 @@ s32 TAdSinglePlyChrSelectGC::save_online_character(void) {
                         q->bank_meseta = 0;
                     }
                 }
-                *(s32 *)((u8 *)card_character_save_buffer->get_selected_slot() + 0x36C) = 0;
+                card_character_save_buffer->get_selected_slot()->chardata.m_stats.meseta = 0;
             }
             chr_select_serial_seeds[0] = chr_select_serial_seeds[1] = TAdEnterSerialAccessGC::get_serial_seed();
             encrypt_save_data(card_character_save_buffer);

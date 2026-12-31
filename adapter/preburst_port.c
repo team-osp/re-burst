@@ -283,7 +283,7 @@ KOS_INIT_FLAGS(INIT_DEFAULT);
 // The importer that writes the package (importer/), by its ID and version: the mount refuses a package another version
 // wrote.
 #define PREBURST_IMPORTER_ID "preburst"
-#define PREBURST_IMPORTER_VERSION 2u
+#define PREBURST_IMPORTER_VERSION 3u
 // The console's main memory for the game: the SDK kit's largest on desktop, as the game's structures take more room
 // at 64-bit host sizes than at the console's; budgeted for Dreamcast's 16 MB total main RAM.
 #if defined(__DREAMCAST__)

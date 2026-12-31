@@ -6,10 +6,10 @@ void TCameraCtrl::restore_saved_view() {
     f32 offset_x;
     f32 offset_y;
     if (!is_split_screen()) {
-        view_params.copy_view_state(&TCameraCtrl::saved_view_params);
+        view_params = saved_view_params;
         offset_x = -(view_params.screen.projection.center_x - 320.0f);
         offset_y = -(view_params.screen.projection.center_y - 240.0f);
-        if (0.0f == offset_x && 0.0f == offset_y) {
+        if (offset_x == 0.0f && offset_y == 0.0f) {
             view_offset_active = 0;
         } else {
             view_offset_active = 1;

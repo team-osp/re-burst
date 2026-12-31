@@ -64,7 +64,7 @@ leave_out = ["psov3/ai/*", "psov3/amcstubs/*", "psov3/ar/*", "psov3/base/*", "ps
              "psov3/NetIpv4", "psov3/NetIpv4Route", "psov3/NetIpv6",
              "psov3/NetIPv6NeighborDiscovery", "psov3/NetIpv6Route",
              "psov3/NetLoopback", "psov3/NetPppLink", "psov3/NetPppoe",
-             "psov3/NetTcp", "psov3/NetUdp", "psov3/NetworkMessageTransport",
+             "psov3/NetTcp", "psov3/NetTcpInput", "psov3/NetUdp", "psov3/NetworkMessageTransport",
              "psov3/NetworkPacketRuntime", "psov3/NetworkRuntime",
              "psov3/NetworkThreadRuntime", "psov3/NetworkTransport", "psov3/Ppp",
              "psov3/PppApi", "psov3/PppBuffer", "psov3/PppChap",
@@ -115,9 +115,9 @@ byte_counts = [
     "TQuestVmDownLoadServer::verify_checksum(p, n)",
     # The set files' rows, which the importer converts to the host's records: each caller's count is judged.
     "init_quest_floor_enemies(-, p, n)",
-    "TLobby::load_floor_enemy_group_entries(-, p, n)",
-    "TLobby::init_floor_enemy_count(-, p, n)",
-    "TLobby::load_object_set_entries(-, p, n)",
+    "TSetManager::load_floor_enemy_group_entries(-, p, n)",
+    "init_floor_enemy_count(-, p, n)",
+    "load_object_set_entries(-, p, n)",
     # The network settings' strings, each copied into the caller's buffer of n bytes.
     "get_network_config_login_user(p, n)",
     "get_network_config_login_password(p, n)",
@@ -149,30 +149,29 @@ in_bounds = []
 data = [
     # Each object's model is a .gj file, which the game loads as a SceneModel, a GinjaModel and then its center and
     # radius: the chunk model's radius, at 0x14 on the console, is the scene model's center[0] there, and on the host
-    # the high half of the Ginja model's secondary pointer (pso-decomp-update-8369a016.md, the 22 sites). Retired by
-    # pso-decomp reading static_cast<SceneModel *>(model->model)->center[0], as before #429.
-    "src/pso/boss/darkfalz/TOBoss4.cpp TOBoss4Bird::TOBoss4Bird NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/boss/darkfalz/TOBoss4.cpp TOBoss4Rock::TOBoss4Rock NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/enemy/dubchik/TOCtrlDubchik.cpp TOCtrlDubchik::TOCtrlDubchik NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/ambient/TOBiwaMushi.cpp TOBiwaMushi::TOBiwaMushi NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/ambient/TOBiwaMushi.cpp TOMekaFish00::TOMekaFish00 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/ambient/TOBiwaMushi.cpp TOMekaFish01::TOMekaFish01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/cave/TODragonflyCave01.cpp TODragonflyCave01::TODragonflyCave01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/cave/TORevlightCave01.cpp TORevlightCave01::TORevlightCave01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/fence/TOVS2Wall01.cpp TOVS2::TOVS2 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/fence/TOVS2Wall01.cpp TOVS2Wall01::TOVS2Wall01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/jungle/TORockJungleL01.cpp TORockJungleL01::TORockJungleL01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/jungle/TORockJungleL01.cpp TORockJungleM01::TORockJungleM01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/jungle/TORockJungleL01.cpp TORockJungleS01::TORockJungleS01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/key/TOKeyAncient02.cpp TOKeyAncient02::TOKeyAncient02 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/key/TOKeyAncient03.cpp TOKeyAncient03::TOKeyAncient03 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/mine/TODragonflyMachine01.cpp TODragonflyMachine01::TODragonflyMachine01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/mine/TOLightMachine01.cpp TOLightMachine01::TOLightMachine01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/switch/TOSensorAncient01.cpp TOSensorAncient01::TOSensorAncient01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/switch/TOSensorGeneral01.cpp TOSensorGeneral01::TOSensorGeneral01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/trap/TOExplosiveMachine.cpp TOExplosiveMachine01::TOExplosiveMachine01 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/trap/TOExplosiveMachine.cpp TOExplosiveMachine02::TOExplosiveMachine02 NJS_CNK_MODEL.r through chunk_model as SceneModel",
-    "src/pso/object/trap/TOExplosiveMachine.cpp TOExplosiveMachine03::TOExplosiveMachine03 NJS_CNK_MODEL.r through chunk_model as SceneModel",
+    # the high half of the Ginja model's secondary pointer (pso-decomp-update-8369a016.md, the 22 sites).
+    "src/pso/boss/darkfalz/TOBoss4.cpp TOBoss4Bird::TOBoss4Bird SceneModel.center through model as SceneModel",
+    "src/pso/boss/darkfalz/TOBoss4.cpp TOBoss4Rock::TOBoss4Rock SceneModel.center through model as SceneModel",
+    "src/pso/enemy/dubchik/TOCtrlDubchik.cpp TOCtrlDubchik::TOCtrlDubchik SceneModel.center through model as SceneModel",
+    "src/pso/object/ambient/TOBiwaMushi.cpp TOBiwaMushi::TOBiwaMushi SceneModel.center through model as SceneModel",
+    "src/pso/object/ambient/TOBiwaMushi.cpp TOMekaFish00::TOMekaFish00 SceneModel.center through model as SceneModel",
+    "src/pso/object/ambient/TOBiwaMushi.cpp TOMekaFish01::TOMekaFish01 SceneModel.center through model as SceneModel",
+    "src/pso/object/cave/TODragonflyCave01.cpp TODragonflyCave01::TODragonflyCave01 SceneModel.center through model as SceneModel",
+    "src/pso/object/cave/TORevlightCave01.cpp TORevlightCave01::TORevlightCave01 SceneModel.center through model as SceneModel",
+    "src/pso/object/fence/TOVS2Wall01.cpp TOVS2::TOVS2 SceneModel.center through model as SceneModel",
+    "src/pso/object/fence/TOVS2Wall01.cpp TOVS2Wall01::TOVS2Wall01 SceneModel.center through model as SceneModel",
+    "src/pso/object/jungle/TORockJungleL01.cpp TORockJungleL01::TORockJungleL01 SceneModel.center through model as SceneModel",
+    "src/pso/object/jungle/TORockJungleL01.cpp TORockJungleM01::TORockJungleM01 SceneModel.center through model as SceneModel",
+    "src/pso/object/jungle/TORockJungleL01.cpp TORockJungleS01::TORockJungleS01 SceneModel.center through model as SceneModel",
+    "src/pso/object/key/TOKeyAncient02.cpp TOKeyAncient02::TOKeyAncient02 SceneModel.center through model as SceneModel",
+    "src/pso/object/key/TOKeyAncient03.cpp TOKeyAncient03::TOKeyAncient03 SceneModel.center through model as SceneModel",
+    "src/pso/object/mine/TODragonflyMachine01.cpp TODragonflyMachine01::TODragonflyMachine01 SceneModel.center through model as SceneModel",
+    "src/pso/object/mine/TOLightMachine01.cpp TOLightMachine01::TOLightMachine01 SceneModel.center through model as SceneModel",
+    "src/pso/object/switch/TOSensorAncient01.cpp TOSensorAncient01::TOSensorAncient01 SceneModel.center through model as SceneModel",
+    "src/pso/object/switch/TOSensorGeneral01.cpp TOSensorGeneral01::TOSensorGeneral01 SceneModel.center through model as SceneModel",
+    "src/pso/object/trap/TOExplosiveMachine.cpp TOExplosiveMachine01::TOExplosiveMachine01 SceneModel.center through model as SceneModel",
+    "src/pso/object/trap/TOExplosiveMachine.cpp TOExplosiveMachine02::TOExplosiveMachine02 SceneModel.center through model as SceneModel",
+    "src/pso/object/trap/TOExplosiveMachine.cpp TOExplosiveMachine03::TOExplosiveMachine03 SceneModel.center through model as SceneModel",
     # rico_ring.nj is a chunk model, which draw_chunk_object draws: the read is the chunk model's radius on both.
     "src/pso/ui/frontend/TAdRicoRingCtrl.cpp TAdRicoRingCtrl::set_position NJS_CNK_MODEL.r through model as NJS_CNK_MODEL",
     # A section flagged 0x100000 holds scene models, whose center the read takes as the scene model's on both.
@@ -180,11 +179,7 @@ data = [
 ]
 # The objects read as a type the host lays out otherwise that a review found safe, which `rewrite --faults` passes,
 # each '<file> <function> <what>'.
-punned = [
-    # The pointer is a dead store, which no code reads: main_task is called through its own type.
-    "src/pso/system/MainFrame.cpp exit_char_create_scene TMainTask as s32",
-    "src/pso/system/MainFrame.cpp run_char_create_frame TMainTask as s32",
-]
+punned = []
 
 # The convert rewrite pass (PREBURST_CONVERT): each float the game converts to an unsigned 32-bit integer goes through
 # __cvt_fp2unsigned, and each to a signed or narrow one through sl_fp_fctiwz_i32, as the console's fctiwz did; each
@@ -216,13 +211,13 @@ fctiwz_reviewed = [
 ]
 
 # The byte-order check's (sl_port.py puns, tests/puns.toml): the game's copy helpers, whose first argument is the
-# destination and second the source, and the colour types the decompilation lays out in the host's order, their bytes
-# ordered by PSO_LITTLE_ENDIAN (pso/system/ByteOrder.h): NJS_COLOR and NJS_BGRA (NinjaTypes.h), RgbaColor and
-# RgbaBytes (pso/render/RgbaColor.h).
+# destination and second the source, and the types the decompilation lays out in the host's order: NJS_COLOR and
+# NJS_BGRA (NinjaTypes.h), RgbaColor and RgbaBytes (pso/render/RgbaColor.h), ChunkColor (ginja/ChunkMaterial.h) and
+# MagBytes (pso/item/TItemData.h), whose bytes are ordered by PSO_LITTLE_ENDIAN (ByteOrder.h), plus QuestValue
+# (pso/quest/QuestVm.h), a host-width variant cell whose saddr word only moves whole registers unchanged.
 [puns]
-copies = ["copy4", "NetMemcpy", "move_data", "move_words", "copy_xyz", "copy_vec2", "copy_line_vertex",
-          "copy_4word_struct", "copy_event_table_entry", "copy_guild_card_f4c", "copy_subcommand_header"]
-host_order = ["NJS_COLOR", "NJS_BGRA", "RgbaColor", "RgbaBytes"]
+copies = ["NetMemcpy", "move_data", "move_words", "copy_xyz", "copy_line_vertex"]
+host_order = ["NJS_COLOR", "NJS_BGRA", "RgbaColor", "RgbaBytes", "ChunkColor", "MagBytes", "QuestValue"]
 
 # fdlibm.h reads a double's high and low words by these, in the host's order where __LITTLE_ENDIAN is defined, which
 # sonar/legacy/libm.h defines for MSL's math units and glibc's headers for the rest: on a little-endian host __HI is

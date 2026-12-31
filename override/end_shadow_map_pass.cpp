@@ -8,20 +8,27 @@
 #include "preburst_seam.h"
 
 void end_shadow_map_pass() {
-    if (!is_split_screen() && is_shadow_pass_active() && (camera_ctrl_instance != NULL)) {
-        pop_matrix();
-        pop_matrix();
-        set_cull_none();
-        preburst_copy_clear_set(0, 0, 0, 0, GX_MAX_Z24);
-        preburst_view_shadow_end(shadow_map_texture_list.textures->texture->surface->header.pixels, 256, 256,
-                                 GX_TF_IA4);
-        preburst_draw_viewport(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);
-        preburst_draw_scissor(0, 0, 640, 480);
-        preburst_draw_projection(scene_projection_state.matrix, GX_FALSE);
-        set_light_ambient_color(0.3f, 0.3f, 0.3f);
-        submit_light0(0, 1);
-        load_gx_light_slot(0);
-        set_ginja_draw_flags(0);
-        TCameraCtrl::restore_saved_view();
+    if (is_split_screen()) {
+        return;
     }
+    if (!is_shadow_pass_active()) {
+        return;
+    }
+    if (camera_ctrl_instance == NULL) {
+        return;
+    }
+    pop_matrix();
+    pop_matrix();
+    set_cull_none();
+    preburst_copy_clear_set(0, 0, 0, 0, GX_MAX_Z24);
+    preburst_view_shadow_end(shadow_map_texture_list.textures->texture->surface->header.pixels, 256, 256,
+                             GX_TF_IA4);
+    preburst_draw_viewport(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);
+    preburst_draw_scissor(0, 0, 640, 480);
+    preburst_draw_projection(scene_projection_state.matrix, GX_FALSE);
+    set_light_ambient_color(0.3f, 0.3f, 0.3f);
+    submit_light0(0, 1);
+    load_gx_light_slot(0);
+    set_ginja_draw_flags(0);
+    TCameraCtrl::restore_saved_view();
 }

@@ -9,18 +9,18 @@ void TFogCtrl::apply_fog_entry() {
     set_scene_fog_color((color << 8) | (color >> 24));
     set_scene_fog_distances(start, end);
     if (!is_split_screen()) {
-        if (width >= fog_range_adjust_max_width) {
-            width = fog_range_adjust_max_width;
-        } else if (width <= FOG_ZERO) {
-            width = FOG_ZERO;
+        if (width >= 640.0f) {
+            width = 640.0f;
+        } else if (width <= 0.0f) {
+            width = 0.0f;
         }
         preburst_fog_range_table(tbl.r, width, scene_projection_state.matrix);
         preburst_fog_range(GX_TRUE, 0x140, tbl.r);
     } else {
         if (width >= 320.0f) {
             width = 320.0f;
-        } else if (width <= FOG_ZERO) {
-            width = FOG_ZERO;
+        } else if (width <= 0.0f) {
+            width = 0.0f;
         }
         preburst_fog_range_table(tbl.r, width, scene_projection_state.matrix);
         preburst_fog_range(GX_TRUE, 0xA0, tbl.r);

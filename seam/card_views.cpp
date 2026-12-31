@@ -342,45 +342,18 @@ void encrypt_payload_preserving_cipher_seed(uint8_t* plain, size_t payload_size,
 
 void convert_char_slot_console_to_host(CharacterFileSlot* host_slot, const void* console_slot) {
     pso_saves_CharacterFileSlot_from_console(host_slot, console_slot);
-    // CharacterSaveRecord::guild_card is typed u8[144] in the header but holds a GuildCardEntry.
-    const auto* src_gc = static_cast<const uint8_t*>(console_slot) + offsetof(CharacterFileSlot, record) +
-                         offsetof(CharacterSaveRecord, guild_card);
-    GuildCardEntry gc_host;
-    pso_saves_GuildCardEntry_from_console(&gc_host, src_gc);
-    std::memcpy(host_slot->record.guild_card, &gc_host, sizeof gc_host);
 }
 
 void convert_char_slot_host_to_console(void* console_slot, const CharacterFileSlot* host_slot) {
     pso_saves_CharacterFileSlot_to_console(console_slot, host_slot);
-    GuildCardEntry gc_host;
-    std::memcpy(&gc_host, host_slot->record.guild_card, sizeof gc_host);
-    auto* dst_gc = static_cast<uint8_t*>(console_slot) + offsetof(CharacterFileSlot, record) +
-                   offsetof(CharacterSaveRecord, guild_card);
-    pso_saves_GuildCardEntry_to_console(dst_gc, &gc_host);
 }
 
 void convert_char_file_console_to_host(CharacterFile* host_file, const void* console_file) {
     pso_saves_CharacterFile_from_console(host_file, console_file);
-    for (int i = 0; i < 7; ++i) {
-        const auto* src_slot = static_cast<const uint8_t*>(console_file) + offsetof(CharacterFile, slots) +
-                               size_t{static_cast<size_t>(i)} * sizeof(CharacterFileSlot);
-        const auto* src_gc = src_slot + offsetof(CharacterFileSlot, record) + offsetof(CharacterSaveRecord, guild_card);
-        GuildCardEntry gc_host;
-        pso_saves_GuildCardEntry_from_console(&gc_host, src_gc);
-        std::memcpy(host_file->slots[i].record.guild_card, &gc_host, sizeof gc_host);
-    }
 }
 
 void convert_char_file_host_to_console(void* console_file, const CharacterFile* host_file) {
     pso_saves_CharacterFile_to_console(console_file, host_file);
-    for (int i = 0; i < 7; ++i) {
-        GuildCardEntry gc_host;
-        std::memcpy(&gc_host, host_file->slots[i].record.guild_card, sizeof gc_host);
-        auto* dst_slot = static_cast<uint8_t*>(console_file) + offsetof(CharacterFile, slots) +
-                         size_t{static_cast<size_t>(i)} * sizeof(CharacterFileSlot);
-        auto* dst_gc = dst_slot + offsetof(CharacterFileSlot, record) + offsetof(CharacterSaveRecord, guild_card);
-        pso_saves_GuildCardEntry_to_console(dst_gc, &gc_host);
-    }
 }
 
 void system_to_host(void*, const sl_card_dir_entry*, const void* console, void* host, uint32_t length) {

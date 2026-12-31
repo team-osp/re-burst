@@ -32,7 +32,7 @@ void TObjEneMe3Stelth::render() {
         toggle_particle_effect();
         saved_chunk_polygon_flags_and_mask = chunk_polygon_flags_and_mask;
         saved_chunk_polygon_flags_or_mask = chunk_polygon_flags_or_mask;
-        copy_argb(&saved_model_draw_color, &model_material_color);
+        saved_model_draw_color = model_material_color;
         if (is_split_screen()) {
             s32 i;
             for (i = 0; i < 3; i++) {
@@ -43,7 +43,7 @@ void TObjEneMe3Stelth::render() {
             draw = 1;
             if (stealthed != 0) {
                 if (behavior_flags & 8) {
-                    fade.set_flags_and_apply_damage_color();
+                    fade.begin_fade_render();
                 } else {
                     model_render_flags |= 0x820;
                     NJS_ARGB c = stelth_render_color_a;
@@ -53,7 +53,7 @@ void TObjEneMe3Stelth::render() {
                 if (defer_render() != 0) {
                     draw = 0;
                 }
-            } else if (apply_fade_if_flag_4() != 0) {
+            } else if (begin_fade_render() != 0) {
                 if (defer_render() != 0) {
                     draw = 0;
                 }
@@ -79,10 +79,10 @@ void TObjEneMe3Stelth::render() {
             }
             if (stealthed != 0) {
                 if (behavior_flags & 8) {
-                    fade.clear_flag_and_notify();
+                    fade.end_fade_render();
                 }
             } else {
-                clear_fade_if_flag_4();
+                end_fade_render();
             }
         } else {
             s32 i;
@@ -109,7 +109,7 @@ void TObjEneMe3Stelth::render() {
                     preburst_models_store32(me3_stelth_material_color_pointers[i], material_color);
                 }
             }
-            apply_fade_if_flag_4();
+            begin_fade_render();
             push_matrix();
             post_translate_matrix(&position.x);
             translate_matrix(0, 0.0f, body_offset_y, 0.0f);
@@ -131,12 +131,12 @@ void TObjEneMe3Stelth::render() {
             }
             set_model_node_callback(0);
             pop_matrix();
-            clear_fade_if_flag_4();
+            end_fade_render();
             if (stealthed != 0) {
                 reset_particle_tev();
             }
         }
-        copy_argb(&model_material_color, &saved_model_draw_color);
+        model_material_color = saved_model_draw_color;
         chunk_polygon_flags_and_mask = saved_chunk_polygon_flags_and_mask;
         chunk_polygon_flags_or_mask = saved_chunk_polygon_flags_or_mask;
         end_effect_render();

@@ -10,7 +10,7 @@ TKeyBoardControl::TKeyBoardControl(TObject *parent, u32 width, u32 lines, u8 mod
     client_index = client;
     m_base = new TWindowKeyBoardBase();
     m_base->init_keyboard_text_field(width, lines);
-    m_base->set_flag62_bit8();
+    m_base->disable_chat_shortcuts();
     m_hard = new TWindowKeyBoardHard(m_base);
     m_hard->reset_status_text();
     m_soft = new TWindowKeyBoardSoft(m_base, client);

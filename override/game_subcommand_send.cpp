@@ -4,12 +4,12 @@
 #include "online_split.h"
 
 void game_subcommand::send() {
-    game_command_header *packet = static_cast<game_command_header *>(this);
-    int size = packet->size * 4;
+    game_command_header *packet = reinterpret_cast<game_command_header *>(this);
+    int size = this->size * 4;
     int sender_seat = 0;
     TProtocol *proto = online_split_resolve_outbound_protocol(packet, size, &sender_seat);
     if (proto != NULL) {
         online_split_note_local_broadcast(sender_seat, packet, size);
-        proto->send_pso_data(*packet, size);
+        proto->SndPsoData(*packet, size);
     }
 }

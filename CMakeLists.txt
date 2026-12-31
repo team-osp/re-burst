@@ -1240,7 +1240,7 @@ sonar_port_tree_lock(preburst_sdk_layout preburst_musyx_layout preburst_avetcp_l
 # The game's own network calls on the kit, on the loopback: its sockets, its set-up and its packets' cipher, compiled as
 # the game's units are, with the port's overrides, and the units under them, its task tree, its heaps and its allocator;
 # tests/net_rest_of_game.cpp stands in for the rest of the game they call, the models' and the screen's seams among it.
-set(PREBURST_NET_UNITS psov3/pso/network/TTcpSocket psov3/pso/network/TUdpSocket psov3/pso/network/NetworkConnect
+set(PREBURST_NET_UNITS psov3/pso/network/TUdpSocket psov3/pso/network/NetworkConnect
     psov3/pso/network/PSOV3EncryptionTCP psov3/pso/network/PSOV3Encryption psov3/pso/system/task/TObject
     psov3/pso/system/THeap psov3/memory psov3/MemoryMove)
 add_library(preburst_net_units OBJECT)
@@ -1392,7 +1392,8 @@ sonar_add_schema(preburst_import_lib importer/preburst.schema PREFIX preburst LA
                           pso/item/TItemObject.h pso/item/armor/TItemProUnit.h pso/weapon/WeaponAttackActions.h
                           pso/technique/TechniqueBoost.h pso/item/mag/TItemMag.h pso/item/mag/TItemMagSub.h
                           pso/item/drop/TItemDrop.h pso/render/TFogCtrl.h pso/effect/TEffIndirectCtrl.h
-                          pso/object/switch/TOChatSensor.h pso/ui/window/TWindowDD.h walk_roots.h)
+                          pso/object/switch/TOChatSensor.h pso/ui/window/TWindowDD.h pso/system/GameUtil.h
+                          pso/player/TPlyCharDataInlines.h walk_roots.h)
 add_executable(preburst-import importer/main.cpp)
 target_link_libraries(preburst-import PRIVATE preburst_import_lib)
 if(WIN32 AND _preburst_rc)

@@ -19,7 +19,7 @@ s32 TCMCharacter::bind_model_parts(NJS_OBJECT **selected, const char **names, Cr
     if (names == NULL) {
         return model_index;
     }
-    CharacterAppearanceFields *appearance = creation_player_character;
+    disp_data_part2 *appearance = creation_player_character;
     s32 count = class_appearance_table[character_display_index(creation_player_character)].counts[part];
     if (count == 0) {
         count = 1;
@@ -41,7 +41,7 @@ s32 TCMCharacter::bind_model_parts(NJS_OBJECT **selected, const char **names, Cr
         names++;
         parts++;
     }
-    s32 index = count + (&appearance->costume)[part];
+    s32 index = count + appearance->appearance_data[part];
     while (k < 3 && index >= console_lengths[k]) {
         index -= console_lengths[k];
         k++;

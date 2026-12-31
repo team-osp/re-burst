@@ -12,7 +12,7 @@ void TRaderMapCore::render_region_records(radar_view_mode_id mode) {
     s32 i;
     (void)mode;
     saved_model_render_flags = model_render_flags;
-    copy_argb(&saved_model_draw_color, &model_material_color);
+    saved_model_draw_color = model_material_color;
     saved_chunk_polygon_flags_and_mask = chunk_polygon_flags_and_mask;
     saved_chunk_polygon_flags_or_mask = chunk_polygon_flags_or_mask;
     model_render_flags |= core->radar_render_flags;
@@ -22,7 +22,7 @@ void TRaderMapCore::render_region_records(radar_view_mode_id mode) {
     }
     i = 0;
     {
-        RadarBackdropColor c = radar_map_backdrop_color;
+        NJS_ARGB c = radar_map_backdrop_color;
         r = floor_map_resource->regions;
         for (; i < floor_map_resource->count; i++, r++) {
             if (!(r->flags & 1)) {
@@ -31,8 +31,8 @@ void TRaderMapCore::render_region_records(radar_view_mode_id mode) {
                 if (r->fade > core->alpha_limit) {
                     r->fade = core->alpha_limit;
                 }
-                c.r = r->fade;
-                set_constant_material((const NJS_ARGB *)(((f32 *)&c)));
+                c.a = r->fade;
+                set_constant_material(&c);
                 push_matrix();
                 translate_matrix(0, r->x, r->y, r->z);
                 rotate_matrix_zyx(0, r->angles[0], r->angles[1], r->angles[2]);
@@ -45,6 +45,6 @@ void TRaderMapCore::render_region_records(radar_view_mode_id mode) {
     }
     chunk_polygon_flags_and_mask = saved_chunk_polygon_flags_and_mask;
     chunk_polygon_flags_or_mask = saved_chunk_polygon_flags_or_mask;
-    copy_argb(&model_material_color, &saved_model_draw_color);
+    model_material_color = saved_model_draw_color;
     model_render_flags = saved_model_render_flags;
 }

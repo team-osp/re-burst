@@ -4,7 +4,7 @@
 // GXInitLightDistAttn write them, then loaded.
 #include "preburst_seam.h"
 
-void TSceneDirectionalLight::render() {
+void TLightBasic::render() {
     Vec v;
     rotate_vector_by_matrix(0, &scene_light_state.direction, &scene_light_state.view_direction);
     v.x = scene_light_state.view_direction.x;

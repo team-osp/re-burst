@@ -479,7 +479,7 @@ void leave_step(TObjPlayer* player) {
     }
     const f32 x = player->position.x - exit_position.x;
     const f32 z = player->position.z - exit_position.z;
-    if (waited % exit_check == 0 && !player->is_status_locked() && x * x + z * z >= exit_range * exit_range) {
+    if (waited % exit_check == 0 && !player->is_controls_locked() && x * x + z * z >= exit_range * exit_range) {
         send_6x24_teleport_player((u16)local_client_id, &exit_position, 0);
         reset_cameras_to_actor(player, 0);
     }
@@ -539,7 +539,7 @@ void fights_step() {
         fight_hp = player->hp;
     }
     count_fights();
-    if (player->is_status_locked()) {
+    if (player->is_controls_locked()) {
         if (group_began >= 0)
             group_began++; // the stay does not run out while the game holds the player
         reach_checked = updates;

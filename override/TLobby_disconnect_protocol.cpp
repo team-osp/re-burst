@@ -6,7 +6,7 @@ void TLobby::disconnect_protocol() {
     TProtocol *protocol;
     protocol = protocol_instance;
     if (protocol != NULL) {
-        protocol->send_logout();
+        protocol->SndLogout();
     }
     online_split_send_logout_all();
 }

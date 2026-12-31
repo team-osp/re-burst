@@ -8,9 +8,9 @@
 // Retired when the decomp swaps the room id by value (pso-decomp-puns-e8000a1d.md). Everything else is the game's.
 #include <sonar/endian.h>
 
-void G_SetTelepipeState_6x68::bswap() {
+inline void G_SetTelepipeState_6x68::bswap() {
     const u8 *room = (const u8 *)&state.room_id;
-    header.bswap();
+    bswap_header();
     bswap_16(&state.owner_client_id);
     bswap_16((u16 *)&state.floor);
     state.room_id = ((u32)sl_load_le16(room) << 16) | sl_load_be16(room + 2);

@@ -7,7 +7,7 @@
 void reload_lobby_floor_scene(void) {
     TObject holder(NULL);
     TLobby::clear_game_join_handlers();
-    TLobby::reset_state_flags();
+    TLobby::suspend_packet_handling();
     TObjPlayer::send_local_player_invisible();
     stop_audio_streams();
     process_pending_resources();
@@ -17,11 +17,11 @@ void reload_lobby_floor_scene(void) {
     render_tick();
     render_tick();
     leader_selection.find_leader_section_id(designated_client_id);
-    TLobby::free_objects();
+    free_floor_game_state();
     main_task.delete_layer_children();
     main_task.resume_layers();
     promote_area_floor(&floor_transition_state);
-    TLobby::reset_counter();
+    clear_challenge_task_created();
     reset_reload_story_select();
     free_area_event_sets();
     clear_floor_population();

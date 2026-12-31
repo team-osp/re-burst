@@ -26,11 +26,11 @@ void run_online_lobby_scene(void) {
     if (is_load_reset_pending()) {
         clear_load_reset_request();
         run_reset_callback();
-        TLobby::clear_reset_callback();
+        clear_reset_callback();
         TLoadCtrl::cleanup_scene();
         return;
     }
-    TLobby::clear_reset_callback();
+    clear_reset_callback();
     reset_online_story_select();
     load_floor_object_set(15);
     TAdDialingGC::open();
@@ -68,7 +68,7 @@ void run_online_lobby_scene(void) {
         lobby = new TLobby(tl_su);
         new TGameProtocol(tl_su);
         online_lobby_frame_stub();
-        TLobby::reset_state_flags();
+        TLobby::suspend_packet_handling();
         if (online_lobby_check_stub() != 0) {
             load_set_gsl_files();
             floor_transition_state.init_range(0);

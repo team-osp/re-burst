@@ -4,15 +4,15 @@
 #include "online_split.h"
 
 void send_subcommand(game_subcommand *cmd) {
-    game_command_header *packet = static_cast<game_command_header *>(cmd);
-    s32 size = packet->size * 4;
+    game_command_header *packet = reinterpret_cast<game_command_header *>(cmd);
+    s32 size = cmd->size * 4;
     int sender_seat = 0;
     TProtocol *proto = online_split_resolve_outbound_protocol(packet, size, &sender_seat);
     if (proto != NULL) {
         online_split_note_local_broadcast(sender_seat, packet, size);
-        proto->send_pso_data(*packet, size);
+        proto->SndPsoData(*packet, size);
     }
     dispatching_own_subcommand = 1;
-    dispatch_6x_subcommand(packet);
+    dispatch_6x_subcommand(cmd);
     dispatching_own_subcommand = 0;
 }

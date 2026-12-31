@@ -2,7 +2,7 @@
 // Online split-screen: only Seat 0 writes global game_variations on 0x64 join game; companions preserve Seat 0's copy.
 #include "online_split.h"
 
-void TProtocol::recv_start_game3(packet &pkt) {
+void TProtocol::RcvStartGame3(packet &pkt) {
     TPlyJoinGame tmp = as(TPlyJoinGame &, pkt);
     tmp.bswap();
 

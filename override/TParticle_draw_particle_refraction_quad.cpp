@@ -49,7 +49,7 @@ void TParticleBehaiv::draw_particle_refraction_quad() {
     rotate_matrix_y(0, camera_ctrl_instance->yaw);
     rotate_matrix_x(0, camera_ctrl_instance->pitch);
     load_projected_texture_matrix(1.1333334f);
-    set_texture_list(reinterpret_cast<NJS_TEXLIST *>(particle_definitions[9].texlist));
+    set_texture_list(particle_definitions[9].texlist);
     set_texture_num(sprite_index);
     setup_particle_draw(1);
     preburst_draw_tev_counts(2, 2);

@@ -9,7 +9,7 @@
 // copy's end, has no host state: core's copy runs in the frame's order. Nothing retires it: it is the live view's seam.
 #include "preburst_seam.h"
 
-void TLiveCameraView::render_shadows() {
+void TFrameBufTask::render_shadows() {
     if (!is_split_screen()) {
         TCameraCtrl::restore_full_screen_view();
         preburst_draw_viewport(0.0f, 0.0f, 640.0f, 480.0f, 0.0f, 1.0f);

@@ -14,21 +14,20 @@ void TLobby::handle_lobby_enter(TPlyJoinLobbyEntry *ents, int n, int client_id, 
         set_split_screen_views(1);
     }
     destroy_all_objects();
-    lobby_debug_printf_stub(lobby_debug_lobby_start_format, client_id);
+    lobby_debug_printf_stub("Lobby start %d", client_id);
     local_client_id = client_id;
     v4 = lobby;
     lobby_entered_flag = 1;
-    join_state_flag = 1;
+    udp_disabled = 1;
     lobby_number = lobby;
     block_number = block;
     lobby_block_high = block_high;
-    set_player_count(0);
+    set_lobby_player_count(0);
     room_change_pending = 0;
     designated_client_id = leader;
     for (node = (TPacket *)game_protocol_instance->m_down; node != NULL; node = (TPacket *)node->m_next) {
-        lobby_debug_printf_stub(lobby_debug_udp_close_ip_format, node->m_dst_addr.addr_bytes[0],
-                                node->m_dst_addr.addr_bytes[1], node->m_dst_addr.addr_bytes[2],
-                                node->m_dst_addr.addr_bytes[3]);
+        lobby_debug_printf_stub("udp close %d.%d.%d.%d", node->m_dst_addr.addr_bytes[0], node->m_dst_addr.addr_bytes[1],
+                                node->m_dst_addr.addr_bytes[2], node->m_dst_addr.addr_bytes[3]);
         delete node;
     }
     for (j = 0; j < CLIENT_SLOT_COUNT; j++) {
@@ -41,7 +40,7 @@ void TLobby::handle_lobby_enter(TPlyJoinLobbyEntry *ents, int n, int client_id, 
         p = get_player_by_client_id(i);
         if (p != NULL) {
             delete p;
-            lobby_debug_printf_stub(lobby_debug_delete_player_format, i);
+            lobby_debug_printf_stub("delete player %d", i);
         }
     }
     add_lobby_members(ents, n, client_id, leader);

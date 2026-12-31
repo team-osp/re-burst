@@ -30,7 +30,7 @@ void TRaderMapCore::draw_enemy_gate_markers() {
     RadarMarker *g;
     s32 i;
     saved_model_render_flags = model_render_flags;
-    copy_argb(&saved_model_draw_color, &model_material_color);
+    saved_model_draw_color = model_material_color;
     saved_chunk_polygon_flags_and_mask = chunk_polygon_flags_and_mask;
     saved_chunk_polygon_flags_or_mask = chunk_polygon_flags_or_mask;
     model_render_flags |= this->radar_render_flags;
@@ -39,7 +39,7 @@ void TRaderMapCore::draw_enemy_gate_markers() {
         if (g->kind == 0) {
             preburst_object_begin_part(this, gate_marker_key(*g));
         }
-        set_radar_marker_color(this, g->color);
+        set_radar_marker_color(g->color);
         push_matrix();
         translate_matrix(0, g->x, 0.0f, g->z);
         rotate_matrix_y(0, g->rot);
@@ -61,6 +61,6 @@ void TRaderMapCore::draw_enemy_gate_markers() {
     set_constant_material(&chunk_material_color_half_alpha_f32);
     chunk_polygon_flags_and_mask = saved_chunk_polygon_flags_and_mask;
     chunk_polygon_flags_or_mask = saved_chunk_polygon_flags_or_mask;
-    copy_argb(&model_material_color, &saved_model_draw_color);
+    model_material_color = saved_model_draw_color;
     model_render_flags = saved_model_render_flags;
 }

@@ -2,7 +2,7 @@
 // The lights of the scene the game keeps as data and draws no glow for (preburst_seam_internal.h), for core's added
 // lights (sonar.video.added_lights; sonarlib's sonar/render/frame.h, sl_frame_scene_light). The glows the
 // game draws, a Foie's fire, a shot's, an aura's or a blast's sprites and strips, light the scene from their draws in
-// core. An actor's light object (TActorLight) draws nothing: for its span it turns its actor's light to its color,
+// core. An actor's light object (TTecLight) draws nothing: for its span it turns its actor's light to its color,
 // which the game makes for a technique's charge in the element's color (create_technique_charge_light, the one light a
 // technique's record gives), a status's, an armor's and a weapon's glow, and a hit's flash. Each live one, a child of
 // the techniques' and effects' layer tl_07 where the game makes them all, becomes a light of the scene that moves, at
@@ -20,7 +20,7 @@
 #include <sonar/render.h>
 #include <sonar/settings.h>
 
-#include "pso/object/TActorLight.h"
+#include "pso/object/TTecLight.h"
 #include "pso/object/base/TObjBase.h"
 #include "pso/player/PlayerSlots.h"
 #include "pso/system/task/TMainTask.h"
@@ -35,7 +35,7 @@ sl_setting added_lights;
 
 // How strong an actor's light is after the run_task that made its age `age`: 1 through the first half of its
 // duration, as run_task's first half holds the color, then falling to 0 at its end, as its second half's scalars go.
-float strength(const TActorLight& light) {
+float strength(const TTecLight& light) {
     const float half = 0.5f * static_cast<float>(light.duration);
     const s32 last = light.age > 0 ? light.age - 1 : 0;
     if (last < static_cast<s32>(half) || half <= 0.0f)
@@ -52,7 +52,7 @@ extern "C" void preburst_scene_lights_give(sl_frame* frame, sl_view view) {
     if (frame == NULL || tl_07 == NULL || !sl_settings_get_bool(added_lights))
         return;
     for (TObject* object = tl_07->m_down; object != NULL; object = object->m_next) {
-        const TActorLight* light = dynamic_cast<const TActorLight*>(object);
+        const TTecLight* light = dynamic_cast<const TTecLight*>(object);
         // run_task's own test: a light whose player left ends at its next run.
         if (light == NULL || (light->m_flags & QUEUE_DESTRUCTION) != 0 || light->source == NULL ||
             get_player_by_client_id(light->actor) == NULL)

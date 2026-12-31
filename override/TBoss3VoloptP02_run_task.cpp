@@ -7,9 +7,9 @@
 void TBoss3VoloptP02::run_task() {
     f32 wave = sin_table_lookup(pulse_angle);
     s32 previous;
-    preburst_models_store8(&node_44_color[6], (s8)fabs_float(wave * pulse_color[0]));
-    preburst_models_store8(&node_44_color[5], (s8)fabs_float(wave * pulse_color[1]));
-    preburst_models_store8(&node_44_color[4], (s8)fabs_float(wave * pulse_color[2]));
+    preburst_models_store8(((const u8 *)node_44_material) + 6, (s8)fabs_float(wave * pulse_color[0]));
+    preburst_models_store8(((const u8 *)node_44_material) + 5, (s8)fabs_float(wave * pulse_color[1]));
+    preburst_models_store8(((const u8 *)node_44_material) + 4, (s8)fabs_float(wave * pulse_color[2]));
     pulse_angle += pulse_speed;
     if (check_demo_mode() != 1) {
         if (is_actor_dead()) {

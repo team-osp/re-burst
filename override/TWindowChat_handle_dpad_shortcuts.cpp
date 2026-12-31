@@ -8,13 +8,13 @@ s32 quick_chat_pressed(ControllerInputContext *pad, s32 mask) {
     if (preburst_free_camera_enabled()) {
         return (pad->pressed_with_sticks & mask) != 0;
     }
-    return test_pressed_buttons_packed(pad, mask);
+    return test_pressed_buttons_with_cstick(pad, mask);
 }
 } // namespace
 
 void TWindowChat::handle_dpad_shortcuts() {
     ControllerInputContext *pad;
-    if (flags & 8) {
+    if (flags & FLAG_DPAD_SHORTCUTS_OFF) {
         return;
     }
     pad = &controller_input_state.controllers[0];
@@ -28,7 +28,7 @@ void TWindowChat::handle_dpad_shortcuts() {
     if (player->is_controls_locked()) {
         return;
     }
-    if (!test_previous_buttons_packed(pad, get_control_button_mask(local_client_id))) {
+    if (!test_held_buttons_with_cstick(pad, get_palette_button(local_client_id))) {
         if (quick_chat_pressed(pad, BUTTON_UP)) {
             send_chat_shortcut(CHAT_SHORTCUT_UP);
         }

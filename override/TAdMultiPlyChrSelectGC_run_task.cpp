@@ -50,8 +50,7 @@ void TAdMultiPlyChrSelectGC::run_task() {
                 if (count_selected_slots() > 0) {
                     if (this->show_flag_notice == 0) {
                         if (is_controller_connected(get_last_selected_player())) {
-                            this->guide->set_line(0, reinterpret_cast<const char *>(
-                                                         this->format_player_number_text(get_last_selected_player())));
+                            this->guide->set_line(0, (this->format_player_number_text(get_last_selected_player())));
                             this->guide->set_line(1, "");
                         } else {
                             this->guide->set_line(0, "");

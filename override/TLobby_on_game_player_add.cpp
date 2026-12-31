@@ -6,8 +6,6 @@
 #include "online_split.h"
 
 void TLobby::on_game_player_add(TPlyJoinLobbyEntry *entries, int leader_id, int disable_udp) {
-    alignas(TPlyJoinLobbyEntry) u8 record[sizeof(TPlyJoinLobbyEntry)];
-    TPlyJoinLobbyEntry &e = *reinterpret_cast<TPlyJoinLobbyEntry *>(record);
     G_ResumeGame_6x72 pkt;
     TObjPlayer *p;
     TPacket *n;
@@ -15,16 +13,15 @@ void TLobby::on_game_player_add(TPlyJoinLobbyEntry *entries, int leader_id, int 
     if (lobby_state != LOBBY_STATE_UI_DESTROYED && lobby_state != LOBBY_STATE_BURST_DONE) {
         return;
     }
-    copy_join_lobby_entry((TPlyJoinLobbyEntry *)&e, entries);
+    TPlyJoinLobbyEntry e = *entries;
     if (e.client_id == local_client_id) {
-        e.~TPlyJoinLobbyEntry();
         return;
     }
     game_join_player_records[e.client_id].tag = e.tag;
     game_join_player_records[e.client_id].ip_addr = e.ip_addr;
     game_join_player_records[e.client_id].client_id = e.client_id;
     strncpy(game_join_player_records[e.client_id].name, e.name, sizeof(game_join_player_records[e.client_id].name));
-    join_state_flag = disable_udp;
+    udp_disabled = disable_udp;
     designated_client_id = leader_id;
 
     // Check if the joining player is one of our own local split-screen companions.
@@ -42,7 +39,6 @@ void TLobby::on_game_player_add(TPlyJoinLobbyEntry *entries, int leader_id, int 
             init_6x72_resume_packet(&pkt);
             send_packet_60(&pkt);
         }
-        e.~TPlyJoinLobbyEntry();
         return;
     }
 
@@ -70,7 +66,7 @@ void TLobby::on_game_player_add(TPlyJoinLobbyEntry *entries, int leader_id, int 
     if (p != NULL) {
         for (n = (TPacket *)game_protocol_instance->m_down; n != NULL; n = (TPacket *)n->m_next) {
             if (n->m_id == e.client_id) {
-                lobby_debug_printf_stub(lobby_debug_udp_close_player_format, e.client_id, n->m_dst_addr.addr_bytes[0],
+                lobby_debug_printf_stub("udp close %d %d.%d.%d.%d", e.client_id, n->m_dst_addr.addr_bytes[0],
                                         n->m_dst_addr.addr_bytes[1], n->m_dst_addr.addr_bytes[2],
                                         n->m_dst_addr.addr_bytes[3]);
                 delete n;
@@ -78,7 +74,7 @@ void TLobby::on_game_player_add(TPlyJoinLobbyEntry *entries, int leader_id, int 
             }
         }
         delete p;
-        lobby_debug_printf_stub(lobby_debug_delete_player_format, e.client_id);
+        lobby_debug_printf_stub("delete player %d", e.client_id);
     }
     const int local_leader = online_split_find_local_leader_seat();
     if (local_leader >= 0) {
@@ -105,12 +101,12 @@ void TLobby::on_game_player_add(TPlyJoinLobbyEntry *entries, int leader_id, int 
         }
         if (get_player_by_client_id(e.client_id) == NULL) {
             plr = create_player_object(e.client_id, PLAYER_CONTROL_ROLE_REMOTE, &e.char_data);
-            plr->guild_card_tag.copy_from(reinterpret_cast<PlayerGuildCardTag *>(&e.tag));
+            plr->guild_card_tag = *(PlayerGuildCardTag *)&e.tag;
             plr->reset_motion_fields();
             if (!online_split_is_active()) {
                 open_udp_socket_for_player(e.client_id);
             }
-            lobby_debug_printf_stub(lobby_debug_burst_player_format, e.client_id);
+            lobby_debug_printf_stub("burst player %d", e.client_id);
         }
     } else {
         game_join_pending_clients[e.client_id] = 1;
@@ -121,5 +117,4 @@ void TLobby::on_game_player_add(TPlyJoinLobbyEntry *entries, int leader_id, int 
         init_6x72_resume_packet(&pkt);
         send_packet_60(&pkt);
     }
-    e.~TPlyJoinLobbyEntry();
 }

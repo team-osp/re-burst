@@ -36,7 +36,7 @@ s32 TAdSinglePlyChrSelectGC::load_character_from_card(int card_file) {
             render_tick();
         }
         if (card_file != 1) {
-            card_file = TAdPlayerLoadGC::find_card_file(character_save_card_slot, pso_character_card_filename.filename);
+            card_file = TAdPlayerLoadGC::find_card_file(character_save_card_slot, pso_character_card_filename);
             if (card_file != 0) {
                 if (get_game_mode() == 1) {
                     TLobby::disconnect_protocol();
@@ -46,7 +46,7 @@ s32 TAdSinglePlyChrSelectGC::load_character_from_card(int card_file) {
             size = character_save_file_block_count << 13;
             buf = (u8 *)alloc(size);
             memset(buf, 0, size);
-            while (start_memcard_read(character_save_card_slot, pso_character_card_filename.filename, buf,
+            while (start_memcard_read(character_save_card_slot, pso_character_card_filename, buf,
                                       character_save_file_block_count) != 0) {
                 if (TAdPlayerLoadGC::probe_card_slot(character_save_card_slot) != 1) {
                     if (buf != 0) {
@@ -142,19 +142,18 @@ s32 TAdSinglePlyChrSelectGC::load_character_from_card(int card_file) {
                     memcpy(card_character_save_buffer->get_selected_record(), active_character_save_record,
                            sizeof(*active_character_save_record));
                     if (get_game_mode() == 0) {
-                        p = reinterpret_cast<TPlyCharData *>(card_character_save_buffer->get_selected_slot())
-                                ->m_inventory.get_items();
+                        p = card_character_save_buffer->get_selected_slot()->chardata.get_items();
                         for (i = 0; i < 30; i++) {
                             p->clear();
                             p++;
                         }
-                        *(u8 *)card_character_save_buffer->get_selected_slot() = 0;
+                        card_character_save_buffer->get_selected_slot()->chardata.m_num_items = 0;
                         memset(card_character_save_buffer->get_selected_record()->bank_items, 0,
                                sizeof(card_character_save_buffer->get_selected_record()->bank_items));
                         card_character_save_buffer->get_selected_record()->bank_item_count = 0;
                         card_character_save_buffer->get_selected_record()->bank_meseta = 0;
                     }
-                    *(s32 *)((u8 *)card_character_save_buffer->get_selected_slot() + 0x36C) = 0;
+                    card_character_save_buffer->get_selected_slot()->chardata.m_stats.meseta = 0;
                     break;
                 default:
                     save_quest_story_flags();

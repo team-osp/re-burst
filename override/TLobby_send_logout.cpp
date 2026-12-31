@@ -4,7 +4,7 @@
 
 void TLobby::send_logout() {
     if (protocol_instance != NULL) {
-        protocol_instance->send_logout();
+        protocol_instance->SndLogout();
     }
     online_split_send_logout_all();
 }

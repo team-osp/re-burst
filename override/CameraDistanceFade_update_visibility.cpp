@@ -8,7 +8,7 @@
 // enhancement.
 #include "preburst_seam.h"
 
-s32 CameraDistanceFade::update_visibility(const Vec *pos) {
+s32 TFadeInOut::update_visibility(const Vec *pos) {
     if (is_split_screen_active() == 1) {
         return 1;
     }

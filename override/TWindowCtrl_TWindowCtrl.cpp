@@ -37,7 +37,7 @@ TWindowCtrl::TWindowCtrl(TObject *parent) : TObject(parent) {
     break_in = new TWindowBreakIn();
     if (!is_split_screen() || is_online()) {
         chat_window = new TWindowChat(tl_00, &submission);
-        chat_window->set_flag1e_bit40();
+        chat_window->set_player_hold();
     }
     if (is_split_screen()) {
         if (online_split_is_in_game()) {

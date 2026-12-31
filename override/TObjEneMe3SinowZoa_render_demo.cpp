@@ -11,23 +11,23 @@ void TObjEneMe3SinowZoa::render_demo() {
     f32 frame;
     if (get_target_info() != 0) {
         if (starts_stealthed()) {
-            debug_printf_at(pack_debug_text_position(0, 2), sinow_zoa_debug_stelth_enable);
+            debug_printf_at(pack_debug_text_position(0, 2), "STELTH:ENABLE");
         } else {
-            debug_printf_at(pack_debug_text_position(0, 2), sinow_zoa_debug_stelth_disable);
+            debug_printf_at(pack_debug_text_position(0, 2), "STELTH:DISABLE");
         }
         if (is_outside_visible_range()) {
-            debug_printf_at(pack_debug_text_position(15, 2), sinow_zoa_debug_appear_ground);
+            debug_printf_at(pack_debug_text_position(15, 2), "APPEAR:GROUND");
         } else {
-            debug_printf_at(pack_debug_text_position(15, 2), sinow_zoa_debug_appear_roof);
+            debug_printf_at(pack_debug_text_position(15, 2), "APPEAR:ROOF");
         }
-        queue_debug_text(pack_debug_text_position(0, 4), sinow_zoa_debug_tecniq_attack);
-        queue_debug_text(pack_debug_text_position(0, 3), sinow_zoa_debug_stelth_on);
-        queue_debug_text(pack_debug_text_position(0, 6), sinow_zoa_debug_stelth_off);
-        queue_debug_text(pack_debug_text_position(0, 5), sinow_zoa_debug_warp);
+        queue_debug_text(pack_debug_text_position(0, 4), "TECNIQ ATTACK % (+0.4f)");
+        queue_debug_text(pack_debug_text_position(0, 3), "STELTH ON %     (+0.3f)");
+        queue_debug_text(pack_debug_text_position(0, 6), "STELTH OFF %    (+0.1f)");
+        queue_debug_text(pack_debug_text_position(0, 5), "WARP %          (+0.5f)");
         if (is_alternate_variant()) {
-            debug_printf_at(pack_debug_text_position(0, 9), sinow_zoa_debug_tex_spigell);
+            debug_printf_at(pack_debug_text_position(0, 9), "TEX:SINOWA=SPIGELL");
         } else {
-            debug_printf_at(pack_debug_text_position(0, 9), sinow_zoa_debug_tex_berill);
+            debug_printf_at(pack_debug_text_position(0, 9), "TEX:SINOWA=BERILL");
         }
     }
     flag = is_alternate_variant();

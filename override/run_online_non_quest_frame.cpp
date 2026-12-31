@@ -51,7 +51,7 @@ void run_online_non_quest_frame() {
     if (lobby_floor_reload_pending == 1) {
         reload_lobby_floor_scene();
     }
-    if ((static_cast<s8>(poll_reset_request()) != 0) || ((s32)TLobby::idle_timeout_active == 1)) {
+    if ((static_cast<s8>(poll_reset_request()) != 0) || ((s32)TLobby::idle_timeout_expired == 1)) {
         init_chr_select();
     }
     if (is_ready() != 0) {

@@ -13,7 +13,7 @@ void cleanup_online_lobby_scene(void) {
     update_lobby_subsystems();
     TLobby::send_logout();
     online_split_on_lobby_shutdown();
-    TLobby::free_objects();
+    free_floor_game_state();
     main_task.delete_layer_children();
     main_task.resume_layers();
     (tl_su)->delete_children();
@@ -23,7 +23,7 @@ void cleanup_online_lobby_scene(void) {
         render_tick();
         i += 1;
     } while (i < 30);
-    cleanup();
+    NetworkDisconnect();
     if (online_connect_result == CONNECT_RESULT_OK) {
         run_area_scene_cleanup(&floor_transition_state);
     }

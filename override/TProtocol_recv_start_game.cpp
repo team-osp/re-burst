@@ -2,7 +2,7 @@
 // Online split-screen: isolate meet_user_settings per TProtocol* instance on 0x0E start game.
 #include "online_split.h"
 
-void TProtocol::recv_start_game(packet &pkt) {
+void TProtocol::RcvStartGame(packet &pkt) {
     int lobby_entry_idx;
     TPlyStartGame tmp = as(TPlyStartGame &, pkt);
     tmp.bswap();

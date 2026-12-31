@@ -2,7 +2,7 @@
 // Online split-screen: isolate per-TProtocol* redirect IP/port and meet_user_settings.
 #include "online_split.h"
 
-void TProtocol::seq_jump(TRecvPort &port_info, TPlyMeetUserExtension &extension) {
+void TProtocol::SeqJump(TRecvPort &port_info, TPlyMeetUserExtension &extension) {
     online_split_proto_set_redirect(this, port_info.ip_addr, port_info.port);
     online_split_proto_set_meet_user(this, &extension);
     if (!online_split_is_companion_protocol(this)) {
@@ -19,7 +19,7 @@ void TProtocol::seq_jump(TRecvPort &port_info, TPlyMeetUserExtension &extension)
     m_packet_offset = 0;
     m_packet_size = 0;
 
-    if (send_login3()) {
+    if (SndLogin3()) {
         m_is_invalid_packet = true;
     } else {
         recv();

@@ -9,7 +9,7 @@
 #include "preburst_seam.h"
 void TObjEneBm9Mericarol::render() {
     s32 vis;
-    RenderFadeState *fade;
+    TCloseUpAlpha *fade;
     s16 saved;
     s32 detail;
     s32 cam;
@@ -86,14 +86,14 @@ void TObjEneBm9Mericarol::render() {
     }
     if (flags & 8) {
         if (appear_fade.has_visible_opacity()) {
-            appear_fade.set_flags_and_apply_damage_color();
+            appear_fade.begin_fade_render();
             if (defer_render() == 0) {
                 draw();
             }
-            appear_fade.clear_flag_and_notify();
+            appear_fade.end_fade_render();
         }
     } else if (vis != 0) {
-        fade->set_flags_and_apply_damage_color();
+        fade->begin_fade_render();
         if (defer_render() == 0) {
             if (detail == 1) {
                 draw();
@@ -101,7 +101,7 @@ void TObjEneBm9Mericarol::render() {
                 draw_motion_model();
             }
         }
-        fade->clear_flag_and_notify();
+        fade->end_fade_render();
     } else if (detail == 1) {
         draw();
     } else {

@@ -2,7 +2,7 @@
 // Online split-screen: read redirect IP/port from this TProtocol instance's isolated redirect state.
 #include "online_split.h"
 
-int TProtocol::send_login3() {
+int TProtocol::SndLogin3() {
     int ret;
     u32 ip = new_ip_addr;
     u16 port = new_port;

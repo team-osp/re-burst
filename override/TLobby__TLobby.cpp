@@ -12,19 +12,19 @@ TLobby::~TLobby() {
     pending_member_count = 0;
     deferred_player_setup_state = DEFERRED_SETUP_NONE;
     lobby_state = LOBBY_STATE_IDLE;
-    join_state_flag = 1;
+    udp_disabled = 1;
     date_seconds = 0;
     event_theme_id = LOBBY_EVENT_NONE;
-    card_list_selected_index = 0;
-    idle_timeout_active = 0;
+    described_entry_index = 0;
+    idle_timeout_expired = 0;
     block_number = 0;
     lobby_number = 0;
-    join_lobby_idle_timer = 0;
+    connection_lost_timer = 0;
     lobby_block_high = 0;
     login_pending_flag = 1;
     connection_lost = 0;
     player_setup_pending = 0;
     lobby_selected_game_list_index = 0;
-    join_lobby_controller = NULL;
+    instance = NULL;
     lobby_challenge_mode = 0;
 }

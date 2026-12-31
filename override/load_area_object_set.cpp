@@ -32,17 +32,17 @@ s32 load_area_object_set(s32 floor, s32 area, s32 terrain, s32 entities) {
     if (area == AREA_PIONEER2_EP1 || area == AREA_PIONEER2_EP2) {
         switch (get_game_play_mode()) {
         case GAME_PLAY_MODE_NORMAL:
-            replace_file_extension(name, (char *)filename, "o.dat");
+            replace_file_extension(name, filename, "o.dat");
             break;
         case GAME_PLAY_MODE_CHALLENGE:
-            replace_file_extension(name, (char *)filename, "o_c1.dat");
+            replace_file_extension(name, filename, "o_c1.dat");
             break;
         case GAME_PLAY_MODE_BATTLE:
-            replace_file_extension(name, (char *)filename, "o_d.dat");
+            replace_file_extension(name, filename, "o_d.dat");
             break;
         }
     } else {
-        replace_file_extension(name, (char *)filename, "o.dat");
+        replace_file_extension(name, filename, "o.dat");
     }
     len = read_disc_file(name, map_set_file_buffer);
     if (len < 0) {
@@ -52,7 +52,7 @@ s32 load_area_object_set(s32 floor, s32 area, s32 terrain, s32 entities) {
         return 0;
     }
     n = len / (fields + 4);
-    rows = n > 0 ? (FloorObjectSetRow *)alloc(n * sizeof(FloorObjectSetRow)) : object_set_rows();
+    rows = n > 0 ? (FloorObjectSetRow *)alloc(n * sizeof(FloorObjectSetRow)) : map_set_file_buffer->objects;
     if (rows == NULL) {
         return 0;
     }
@@ -63,7 +63,7 @@ s32 load_area_object_set(s32 floor, s32 area, s32 terrain, s32 entities) {
         r->flags = 0;
     }
     assign_object_ids(rows, n, area);
-    TLobby::load_object_set_entries(floor, rows, n * sizeof(FloorObjectSetRow));
+    load_object_set_entries(floor, rows, n * sizeof(FloorObjectSetRow));
     if (n > 0) {
         safe_free(rows);
     }

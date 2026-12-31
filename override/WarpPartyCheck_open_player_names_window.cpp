@@ -13,7 +13,7 @@ void WarpPartyCheck::open_player_names_window() {
     win = create_check_box_window_on_layer(get_window_layout_position(90), &player_names_window_pos, local_client_id);
     if (win != 0) {
         win->disable_input();
-        win->set_close_flag();
+        win->hide_selection_bar();
         if (online_split_is_in_game()) {
             const s32 count = online_split_seat_count();
             for (i = 0; i < ARRAY_COUNT(names); i++) {

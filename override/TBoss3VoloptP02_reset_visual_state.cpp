@@ -11,6 +11,6 @@ void TBoss3VoloptP02::reset_visual_state() {
     pulse_color[2] = pulse_color_start[2];
     model_node_3f->evalflags &= ~NJD_EVAL_HIDE;
     model_node_44->evalflags &= ~NJD_EVAL_HIDE;
-    preburst_models_store8(&node_44_color[7], 0xff);
-    preburst_models_store8(&node_3f_color[7], 0xff);
+    preburst_models_store8(((const u8 *)node_44_material) + 7, 0xff);
+    preburst_models_store8(((const u8 *)node_3f_material) + 7, 0xff);
 }

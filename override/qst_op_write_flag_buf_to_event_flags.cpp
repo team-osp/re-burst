@@ -10,7 +10,14 @@
 void qst_op_write_flag_buf_to_event_flags(u8 reg) {
     s32 idx = qst_registers[reg].i;
     SystemSaveData *w = TAdSinglePlyChrSelectGC::get_global_state();
-    if (w != NULL && idx >= 0 && idx < ARRAY_COUNT(w->event_flags) - (int)sizeof(qst_flag_buf) + 1) {
-        sl_store_be32(&w->event_flags[idx], qst_flag_buf);
+    if (w == NULL) {
+        return;
     }
+    if (idx < 0) {
+        return;
+    }
+    if (idx >= ARRAY_COUNT(w->event_flags) - (int)sizeof(qst_flag_buf) + 1) {
+        return;
+    }
+    sl_store_be32(&w->event_flags[idx], qst_flag_buf);
 }

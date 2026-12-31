@@ -47,7 +47,7 @@ void TParticleEmit::draw_sprite_quad(s32 kind) {
     const int32_t kind_was = preburst_draw_kind(PREBURST_KIND_OVER_SCENE);
     begin_effect_render();
     begin_screen_draw(1);
-    set_texture_list(reinterpret_cast<NJS_TEXLIST *>(particle_definitions[kind].texlist));
+    set_texture_list(particle_definitions[kind].texlist);
     set_draw_texture_and_color(particle_definitions[kind].texture, particle_definitions[kind].color);
     uv = particle_definitions[kind].uvs[sprite.uv_index];
     quad.u = uv[0];

@@ -708,7 +708,8 @@ int preburst_check_view_hud_anchors() {
     const auto window = [](int32_t layout, const WindowDescriptor& d) {
         const NJS_POINT2* at = get_window_layout_position(layout);
         const float position[2] = {at->x, at->y};
-        preburst_draw_anchor_window(position, d.size);
+        const float size[2] = {d.size.x, d.size.y};
+        preburst_draw_anchor_window(position, size);
         draw_2d();
         preburst_draw_anchor(0);
     };
@@ -963,8 +964,8 @@ int preburst_check_view_status_follower() {
     poison.window_flags = 0x82B; // open + HUD (0x20)
     shifta.window_flags = 0x82B; // open + HUD (0x20)
     menu.window_flags = 0x001;   // open + MENU (no 0x20)
-    status.w[1] = &poison;
-    status.w[2] = &shifta;
+    status.w[1] = reinterpret_cast<TWindowCondition*>(&poison);
+    status.w[2] = reinterpret_cast<TWindowCondition*>(&shifta);
 
     auto link_children = [&](std::initializer_list<TObject*> list) {
         TObject* first = nullptr;

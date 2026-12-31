@@ -16,7 +16,7 @@ void TWindowReturnCity::run_task() {
             if ((query_battle_state() == 0) || ((s32)client_scan_index != 4)) {
                 TWindowCtrl::clear_return_city_open();
                 TWindowCtrl::show_client_lock_on_window(client);
-                TWindowCtrl::clear_flag_2();
+                TWindowCtrl::unblock_menus();
                 queue_destruction();
                 state = STATE_DONE;
                 return;
@@ -24,7 +24,7 @@ void TWindowReturnCity::run_task() {
             if (online_split_is_in_game() && online_split_any_local_player_alive()) {
                 TWindowCtrl::clear_return_city_open();
                 TWindowCtrl::show_client_lock_on_window(client);
-                TWindowCtrl::clear_flag_2();
+                TWindowCtrl::unblock_menus();
                 queue_destruction();
                 state = STATE_DONE;
                 return;
@@ -32,7 +32,7 @@ void TWindowReturnCity::run_task() {
             if (yes_no_window->is_cancelled()) {
                 TWindowCtrl::clear_return_city_open();
                 TWindowCtrl::show_client_lock_on_window(client);
-                TWindowCtrl::clear_flag_2();
+                TWindowCtrl::unblock_menus();
                 queue_destruction();
                 state = STATE_DONE;
                 return;
@@ -47,7 +47,7 @@ void TWindowReturnCity::run_task() {
                 if (selected_value == 1) {
                     TWindowCtrl::clear_return_city_open();
                     TWindowCtrl::show_client_lock_on_window(client);
-                    TWindowCtrl::clear_flag_2();
+                    TWindowCtrl::unblock_menus();
                     queue_destruction();
                     state = STATE_DONE;
                 }

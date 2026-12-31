@@ -9,10 +9,10 @@ void send_6x21_inter_level_warp(TObjPlayer *player, s32 floor) {
         online_split_send_floor_warp_companions((u16)floor);
         return;
     }
-    if (player == 0 || !player->is_remotely_controlled()) {
+    if (IS_NOT_REMOTE_PLAYER(player)) {
         G_InterLevelWarp_6x21 m;
         m.init();
-        m.header.client_id = player->get_entity_id();
+        m.entity_id = player->get_entity_id();
         m.floor = floor;
         m.send();
     }

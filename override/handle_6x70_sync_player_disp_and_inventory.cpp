@@ -11,7 +11,7 @@ void handle_6x70_sync_player_disp_and_inventory(game_subcommand *subcommand) {
     if (lobby_floor_reload_pending == 0 &&
         (TLobby::lobby_state == LOBBY_STATE_UI_DESTROYED || TLobby::lobby_state == LOBBY_STATE_BURST_DONE)) {
         disp = &pkt->record;
-        TLobby::bswap_player_data(disp);
+        bswap_player_data(disp);
         if (!online_split_is_local_client(disp->client_id)) {
             p = get_player_by_client_id(disp->client_id);
             if (p != NULL) {
@@ -20,9 +20,9 @@ void handle_6x70_sync_player_disp_and_inventory(game_subcommand *subcommand) {
             plr = create_remote_player_object(disp);
             strncpy(lobby_player_names[plr->get_entity_id()], plr->get_name(), sizeof(lobby_player_names[0]));
             if (!online_split_is_active()) {
-                TLobby::open_udp_socket_for_player(disp->client_id);
+                open_udp_socket_for_player(disp->client_id);
             }
-            lobby_debug_printf_stub(lobby_debug_create_player_format, plr->get_entity_id());
+            lobby_debug_printf_stub("create player %d", plr->get_entity_id());
         }
     }
 }

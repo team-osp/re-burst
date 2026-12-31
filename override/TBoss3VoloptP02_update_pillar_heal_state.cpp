@@ -23,8 +23,9 @@ void TBoss3VoloptP02::update_pillar_heal_state() {
             play_sound_effect(0x4003A80B, &position, 0, 0);
         }
         t = 0.083333336f * (this->frame - 18.0f);
-        f = min_f32(max_f32(t, 0.0f), 1.0f);
-        preburst_models_store8(&node_27_color[7], (s8)(255.0f * f));
+        f = MAX(t, 0.0f);
+        f = MIN(f, 1.0f);
+        preburst_models_store8(((const u8 *)node_27_material) + 7, (s8)(255.0f * f));
         if (this->frame >= 38.0f) {
             Vec out;
             push_matrix_from(identity_matrix);
@@ -49,7 +50,7 @@ void TBoss3VoloptP02::update_pillar_heal_state() {
             }
             n = get_int_param(3) / 5;
             create_boss_health_font(&body_center, (s32)0xFF00FF00, 30, "HP", n);
-            hp = min_s32(hp + n, hpmax);
+            hp = MIN(hp + n, hpmax);
             for (s32 i = 0; i < ARRAY_COUNT(part_hp); i++) {
                 if (part_hp[i] > 0) {
                     s32 v = part_hp[i] + n;
@@ -61,7 +62,7 @@ void TBoss3VoloptP02::update_pillar_heal_state() {
                 }
             }
             timer = 60;
-            hp = min_s32(hp + 10, hpmax);
+            hp = MIN(hp + 10, hpmax);
             heal_emitter = (TObject *)create_particle_emitter(&position, 418);
             state = PILLAR_HEAL_STEP_HEAL;
             play_sound_effect(0x4002AB0E, &position, 0, 0);

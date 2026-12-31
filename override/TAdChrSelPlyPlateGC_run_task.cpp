@@ -13,9 +13,9 @@ void TAdChrSelPlyPlateGC::run_task() {
           TAdMultiPlyChrSelectGC::count_selected_slots() < TAdMultiPlyChrSelectGC::count_ready()))) {
         multi_ply_chr_select_active_player = find_active_slot();
         switch (TAdMultiPlyChrSelectGC::select_mode) {
-        case 1:
+        case TAdMultiPlyChrSelectGC::SELECT_MODE_SLOT_B:
             break;
-        case 0: {
+        case TAdMultiPlyChrSelectGC::SELECT_MODE_PLATES: {
             u32 buf[2];
             find_first_open_cell(buf);
             cursor_col = buf[1] - 1;
@@ -31,7 +31,7 @@ void TAdChrSelPlyPlateGC::run_task() {
     }
     if (accepting_input != 0) {
         switch (TAdMultiPlyChrSelectGC::select_mode) {
-        case 0:
+        case TAdMultiPlyChrSelectGC::SELECT_MODE_PLATES:
             handle_dpad_input();
             if (TAdMultiPlyChrSelectGC::get_clamped_cursor() == 3 && is_multiplayer_character_slot_selected(3)) {
                 s32 n = TAdMultiPlyChrSelectGC::count_ready();
@@ -40,7 +40,7 @@ void TAdChrSelPlyPlateGC::run_task() {
                 }
             }
             break;
-        case 1:
+        case TAdMultiPlyChrSelectGC::SELECT_MODE_SLOT_B:
             update_option_cursor();
             break;
         }
@@ -48,7 +48,7 @@ void TAdChrSelPlyPlateGC::run_task() {
     confirm_pressed = 0;
     if (accepting_input != 0) {
         for (i = 0; i < ARRAY_COUNT(controller_physical_port_bank.controllers); i++) {
-            if (test_pressed_buttons_packed(&controller_physical_port_bank.controllers[i], BUTTON_START) &&
+            if (test_pressed_buttons_with_cstick(&controller_physical_port_bank.controllers[i], BUTTON_START) &&
                 TAdMultiPlyChrSelectGC::count_selected_slots() > 0) {
                 confirm_pressed = 1;
             }

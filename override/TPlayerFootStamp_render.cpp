@@ -12,7 +12,7 @@
 
 void TPlayerFootStamp::render() {
     f32 distance;
-    if ((distance = horizontal_distance_squared(&position, (const Vec *)&camera_ctrl_instance->pos.x)) < 22500.0f ||
+    if ((distance = horizontal_distance_squared(&position, &camera_ctrl_instance->pos)) < 22500.0f ||
         preburst_distance_within(this, distance, 22500.0f, 1)) {
         saved_model_render_flags = model_render_flags;
         set_default_alpha_blend();

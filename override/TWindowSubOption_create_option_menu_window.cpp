@@ -31,7 +31,7 @@ TWindowMenu *TWindowSubOption::create_option_menu_window() {
         titled_window_menu->add_text_entry("Players & Pads", 6, 7);
         titled_window_menu->add_text_entry("System Settings", 6, 6);
     }
-    titled_window_menu->set_flag70_bit10();
+    titled_window_menu->set_cursor_ignores_main_stick();
     titled_window_menu->update_layout_height(195.0f);
     titled_window_menu->align_menu_entry_positions();
     titled_window_menu->set_depth(get_main_menu_layer_depth(parent, 0));

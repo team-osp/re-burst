@@ -8,10 +8,10 @@
 // the room id by value (pso-decomp-puns-e8000a1d.md). Everything else is the game's.
 #include <sonar/endian.h>
 
-void G_SetTelepipeState_6x68::send() {
+inline void G_SetTelepipeState_6x68::send() {
     u8 *room = (u8 *)&state.room_id;
     const u32 room_id = state.room_id;
-    header.bswap();
+    bswap_header();
     bswap_16(&state.owner_client_id);
     bswap_16((u16 *)&state.floor);
     sl_store_le16(room, (u16)(room_id >> 16));

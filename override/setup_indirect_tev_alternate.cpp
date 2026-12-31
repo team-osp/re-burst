@@ -8,7 +8,7 @@
 // Nothing retires it: it is the indirect lookup's seam.
 #include "preburst_seam.h"
 
-void setup_indirect_tev_alternate(TEffIndirectCtrl *ctrl, s32 unused, s32 sampler, s32 scale) {
+void TEffIndirectCtrl::setup_indirect_tev_alternate(s32 unused, s32 sampler, s32 scale) {
     if ((u8)scale < 5) {
         u8 index = scale;
         GXTexCoordID coords[5] = { GX_TEXCOORD0, GX_TEXCOORD1, GX_TEXCOORD2, GX_TEXCOORD3, GX_TEXCOORD4 };
@@ -25,7 +25,7 @@ void setup_indirect_tev_alternate(TEffIndirectCtrl *ctrl, s32 unused, s32 sample
         mtx[1][1] = 0.5f;
         mtx[1][2] = 0.0f;
         preburst_draw_indirect_matrix(GX_ITM_0, mtx, 1);
-        set_texture_list(ctrl->texture_list);
+        set_texture_list(texture_list);
         load_list_texture(0, sampler, sampler, 5);
     }
 }

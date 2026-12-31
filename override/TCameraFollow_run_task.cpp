@@ -4,7 +4,7 @@
 // With the setting off, or in a conversation's close up, it is the console's.
 #include "preburst_seam.h"
 
-void TCameraFollow::run_task() {
+void TCamZelda::run_task() {
     s32 i;
     TObjPlayer *player;
     u32 actor_flags;
@@ -27,7 +27,7 @@ void TCameraFollow::run_task() {
                 }
                 return;
             }
-            if (actor_id != local_client_id && this->actor != NULL && this->actor->is_flag_4000_set()) {
+            if (actor_id != local_client_id && this->actor != NULL && this->actor->is_teleported_flag_set()) {
                 reset_cameras_to_actor(get_player_by_client_id(local_client_id), 0);
                 for (i = 0; i < 4; i++) {
                     local = get_player_by_client_id(i);
@@ -42,7 +42,7 @@ void TCameraFollow::run_task() {
         idle_frames = 0;
         fov = approach_angle_limited(fov, ANGLE_DEGREES(49), ANGLE_DEGREES(1));
     } else if (get_current_floor_area() == AREA_PIONEER2_EP1 || get_current_floor_area() == AREA_PIONEER2_EP2) {
-        if (!is_split_screen() && !test_previous_buttons_packed(&controller_input_state.controllers[3], BUTTON_L)) {
+        if (!is_split_screen() && !test_held_buttons_with_cstick(&controller_input_state.controllers[3], BUTTON_L)) {
             fov = approach_angle_limited(fov, ANGLE_DEGREES(77), ANGLE_DEGREES(1));
         }
     } else {
@@ -58,19 +58,20 @@ void TCameraFollow::run_task() {
         return;
     }
     switch (state) {
-    case 0:
+    case STATE_START:
         target.x = this->actor->position.x;
         target.y = 19.8f + this->actor->position.y;
         target.z = this->actor->position.z;
         yaw = this->actor->rotation.y + ANGLE_DEGREES(180);
-        state = 1;
+        state = STATE_FOLLOW;
         break;
-    case 1:
+    case STATE_FOLLOW:
         i = TCameraCtrl::get_nth_view_player_id(TCameraCtrl::get_camera_no());
         player = get_player_by_client_id(i);
-        if ((player != NULL && !player->is_controls_locked()) || TWindowCtrl::get_flag_bit3() == 1) {
+        if ((player != NULL && !player->is_controls_locked()) || TWindowCtrl::is_short_list_open() == 1) {
             i = get_camera_reset_button(i);
-            if ((test_pressed_buttons_packed(&controller_input_state.controllers[player->get_controller_port()], i) &&
+            if ((test_pressed_buttons_with_cstick(&controller_input_state.controllers[player->get_controller_port()],
+                                                  i) &&
                  close_up == 0) ||
                 recenter_requested != 0) {
                 recenter_requested = 0;

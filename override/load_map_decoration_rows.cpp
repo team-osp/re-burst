@@ -21,9 +21,9 @@ s32 load_map_decoration_rows(s32 map, s32 grp, s32 room) {
         return 0;
     }
     if (is_ult_map()) {
-        replace_file_extension(path, (char *)r->decoration_set_name, decoration_file_suffix_ult);
+        replace_file_extension(path, r->decoration_set_name, "ad.dat");
     } else {
-        replace_file_extension(path, (char *)r->decoration_set_name, decoration_file_suffix_normal);
+        replace_file_extension(path, r->decoration_set_name, "d.dat");
     }
     size = get_resource_file_size(path);
     if (size < 0) {

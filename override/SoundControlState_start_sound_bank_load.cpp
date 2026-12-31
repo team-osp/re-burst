@@ -2,7 +2,7 @@
 // Sound bank load start: identical to SoundControlState.cpp on desktop; on Dreamcast skips staging the multi-megabyte
 // `.samp` file (index 3) in Main RAM because update_sound_bank_load streams/maps it directly from game:files/sound.bin
 // into AICA SPU RAM or VFS-backed ARAM.
-s32 SoundControlState::start_sound_bank_load(int id) {
+s32 TSeSound::LoadBankAFS(int id) {
     s32 i;
     s32 ret;
     if (ents[id].file_data[3] != 0) {

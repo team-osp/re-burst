@@ -570,18 +570,18 @@ void cipher_layer() {
             std::string error;
             REQUIRE(encipher(plain.data(), plain.size(), seed, file, error));
             CHECK(file.size() % 4 == 0);
-            CHECK(load32(file.data(), Order::host) == size);
-            CHECK(load32(file.data() + 4, Order::host) == seed);
+            CHECK(load32(file.data(), Order::console) == size);
+            CHECK(load32(file.data() + 4, Order::console) == seed);
             Enciphered back;
-            CHECK(decipher(file.data(), file.size(), Order::host, back, error));
+            CHECK(decipher(file.data(), file.size(), Order::console, back, error));
             CHECK(back.plain == plain && back.plain_size == size && back.seed == seed);
-            // The console's file: the same stream with its header big-endian.
-            Bytes console = file;
-            sl_store_be32(console.data(), static_cast<uint32_t>(size));
-            sl_store_be32(console.data() + 4, seed);
-            Enciphered from_console;
-            CHECK(decipher(console.data(), console.size(), Order::console, from_console, error));
-            CHECK(from_console.plain == plain && from_console.seed == seed);
+            // A header in host byte order deciphers when read with Order::host.
+            Bytes host_hdr = file;
+            store32(host_hdr.data(), static_cast<uint32_t>(size), Order::host);
+            store32(host_hdr.data() + 4, seed, Order::host);
+            Enciphered from_host;
+            CHECK(decipher(host_hdr.data(), host_hdr.size(), Order::host, from_host, error));
+            CHECK(from_host.plain == plain && from_host.seed == seed);
             // A file whose stream is not whole words, as the disc's are: the game deciphers the last word with the
             // bytes past the file's end, which follow the stream's end.
             Bytes stream;
@@ -589,7 +589,7 @@ void cipher_layer() {
             if (stream.size() % 4 != 0) {
                 Bytes cut(file.begin(), file.begin() + static_cast<std::ptrdiff_t>(cipher_header_size + stream.size()));
                 Enciphered from_cut;
-                CHECK(decipher(cut.data(), cut.size(), Order::host, from_cut, error) && from_cut.plain == plain);
+                CHECK(decipher(cut.data(), cut.size(), Order::console, from_cut, error) && from_cut.plain == plain);
             }
         }
     }
@@ -598,23 +598,24 @@ void cipher_layer() {
     const Bytes plain = pattern(500, 9);
     REQUIRE(encipher(plain.data(), plain.size(), 77, file, error));
     Enciphered out;
-    CHECK(!decipher(file.data(), 7, Order::host, out, error));
+    CHECK(!decipher(file.data(), 7, Order::console, out, error));
     CHECK(contains(error, "shorter than the cipher's header"));
-    CHECK(!decipher(file.data(), 0, Order::host, out, error));
+    CHECK(!decipher(file.data(), 0, Order::console, out, error));
     // The header's size another than the stream's.
     Bytes wrong = file;
-    store32(wrong.data(), 501, Order::host);
-    CHECK(!decipher(wrong.data(), wrong.size(), Order::host, out, error));
+    store32(wrong.data(), 501, Order::console);
+    CHECK(!decipher(wrong.data(), wrong.size(), Order::console, out, error));
     CHECK(contains(error, "decodes to 500 bytes, not the header's 501"));
     // A stream cut in half, and one deciphered with another seed.
-    CHECK(!decipher(file.data(), cipher_header_size + (file.size() - cipher_header_size) / 2, Order::host, out, error));
+    CHECK(!decipher(file.data(), cipher_header_size + (file.size() - cipher_header_size) / 2, Order::console, out,
+                    error));
     CHECK(contains(error, "does not decode"));
     wrong = file;
-    store32(wrong.data() + 4, 78, Order::host);
-    CHECK(!decipher(wrong.data(), wrong.size(), Order::host, out, error));
+    store32(wrong.data() + 4, 78, Order::console);
+    CHECK(!decipher(wrong.data(), wrong.size(), Order::console, out, error));
     // The header read in the other order: another size and seed.
     if (host_little)
-        CHECK(!decipher(file.data(), file.size(), Order::console, out, error));
+        CHECK(!decipher(file.data(), file.size(), Order::host, out, error));
 }
 
 RelTrailer trailer_with_pads() {
@@ -1278,9 +1279,9 @@ void level_table_converter(const fs::path& work) {
                                     {"PlyLevelTbl.cpt"}, convert_player_level_table, "cpt.player_level_table");
     REQUIRE(got.result == SL_OK);
 
-    // The host's file: enciphered with the same seed, its header and its tree in the host's order.
+    // The host's file: enciphered with the same seed, big-endian cipher header, and its tree in the host's order.
     Enciphered host;
-    REQUIRE(decipher(got.bytes.data(), got.bytes.size(), Order::host, host, error));
+    REQUIRE(decipher(got.bytes.data(), got.bytes.size(), Order::console, host, error));
     CHECK(host.seed == seed);
     Relocatable rel;
     REQUIRE(read_inline(host.plain.data(), host.plain.size(), Order::host, rel, error));
@@ -1359,8 +1360,8 @@ void text_pair_converters(const fs::path& work) {
 
     // Each half enciphered with its own file's seed; the table's trailer keeps the console's pads.
     Enciphered host_text, host_table;
-    REQUIRE(decipher(text.bytes.data(), text.bytes.size(), Order::host, host_text, error));
-    REQUIRE(decipher(steps.bytes.data(), steps.bytes.size(), Order::host, host_table, error));
+    REQUIRE(decipher(text.bytes.data(), text.bytes.size(), Order::console, host_text, error));
+    REQUIRE(decipher(steps.bytes.data(), steps.bytes.size(), Order::console, host_table, error));
     CHECK(host_text.seed == 11 && host_table.seed == 12);
     Relocatable split;
     REQUIRE(read_split(host_table.plain.data(), host_table.plain.size(), host_text.plain.size(), Order::host, split,
@@ -2304,7 +2305,7 @@ void relocatable_layers(const Source& source) {
         Bytes again;
         Enciphered back;
         if (!encipher(out.plain.data(), out.plain.size(), out.seed, again, error) ||
-            !decipher(again.data(), again.size(), Order::host, back, error) || back.plain != out.plain ||
+            !decipher(again.data(), again.size(), Order::console, back, error) || back.plain != out.plain ||
             back.seed != out.seed) {
             note(std::string(path) + " does not encipher again");
             return false;

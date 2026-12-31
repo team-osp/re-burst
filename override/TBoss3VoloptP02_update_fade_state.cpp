@@ -19,8 +19,8 @@ void TBoss3VoloptP02::update_fade_state() {
         if (frame >= 20.0f) {
             alpha = (s8)(13.421053f * (frame - 20.0f));
         }
-        preburst_models_store8(&node_44_color[7], alpha);
-        preburst_models_store8(&node_3f_color[7], alpha);
+        preburst_models_store8(((const u8 *)node_44_material) + 7, alpha);
+        preburst_models_store8(((const u8 *)node_3f_material) + 7, alpha);
         pulse_angle = ANGLE_DEGREES(90);
         position.y = 25.0f * __fnmsubs(0.025641026f, this->frame, 1.0f);
         if (this->frame >= 38.0f) {

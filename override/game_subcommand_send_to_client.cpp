@@ -4,7 +4,7 @@
 #include "online_split.h"
 
 void game_subcommand::send_to_client(u32 client_id) {
-    s32 size = static_cast<game_command_header *>(this)->size * 4;
+    s32 size = this->size * 4;
     int sender_seat = 0;
     TProtocol *proto = online_split_resolve_outbound_protocol(this, size, &sender_seat);
     const u32 sender_cid = online_split_is_in_game() ? (u32)online_split_seat_to_client(sender_seat)
@@ -16,6 +16,6 @@ void game_subcommand::send_to_client(u32 client_id) {
         return;
     }
     if (proto != NULL) {
-        proto->send_pso_data2(client_id, *static_cast<game_command_header *>(this), size);
+        proto->SndPsoData2(client_id, *reinterpret_cast<game_command_header *>(this), size);
     }
 }

@@ -3,7 +3,7 @@
 // VFS package onto player_motion_aram_addr (0 bytes of Main RAM) and reads only the compact motion directory header.
 #if defined(__DREAMCAST__)
 #include "preburst_seam.h"
-#include "pso/system/RlcArchive.h"
+#include "pso/player/PlayerMotionArchive.h"
 #include "pso/system/TGStream.h"
 #include "pso/ui/window/TWindowSnapShot.h"
 #include <stdio.h>
@@ -11,7 +11,7 @@
 
 void init_player_shared() {
     TObjPlayer::alloc_shared_buffers();
-    TLobby::set_player_count(0);
+    set_lobby_player_count(0);
     TObjPlayer::set_shared_count(1);
     TObjPlayer::set_shared_flag(0);
     lbl_805D5D7C = 0;
@@ -39,5 +39,5 @@ void init_player_shared() {
     load_target_cursor_models();
     load_player_footstamp();
     reset_client_quest_slot_table();
-    shared_state_flags[0] = 0;
+    shared_state_flags = 0;
 }

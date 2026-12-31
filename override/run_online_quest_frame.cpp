@@ -35,7 +35,7 @@ void run_online_quest_frame() {
         }
     }
     update_periodic_tick();
-    if ((static_cast<s8>(poll_reset_request()) != 0) || ((s32)TLobby::idle_timeout_active == 1)) {
+    if ((static_cast<s8>(poll_reset_request()) != 0) || ((s32)TLobby::idle_timeout_expired == 1)) {
         reset_to_chr_select();
     }
     if (is_ready() != 0) {

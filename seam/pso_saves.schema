@@ -40,32 +40,20 @@ struct TPlyInventoryItem size 0x1C type "TPlyInventoryItem" same
     TItemData m_data       0x08
 end
 
-struct TPlyInventory size 0x34C type "TPlyInventory" same
-    u8                m_num_items         0x00
-    u8                m_hp_materials_used 0x01
-    u8                m_tp_materials_used 0x02
-    u8                m_language          0x03
-    TPlyInventoryItem m_items[30]         0x04
-end
-
-struct PlayerStatsBase size 0x0E type "stats" same
-    s16 atp 0x00
-    s16 mst 0x02
-    s16 evp 0x04
-    s16 hp  0x06
-    s16 dfp 0x08
-    s16 ata 0x0A
-    s16 lck 0x0C
-end
-
 struct player_stats size 0x24 type "player_stats" same
-    PlayerStatsBase stats            0x00
-    s16             esp              0x0E
-    f32             proportions      0x10
-    f32             knockback_resist 0x14
-    s32             level            0x18
-    s32             sl_legacy_exp    0x1C  # exp, macro-renamed by sonar/legacy/math.h
-    s32             meseta           0x20
+    s16 atp              0x00
+    s16 mst              0x02
+    s16 evp              0x04
+    s16 hp               0x06
+    s16 dfp              0x08
+    s16 ata              0x0A
+    s16 lck              0x0C
+    s16 esp              0x0E
+    f32 proportions      0x10
+    f32 knockback_resist 0x14
+    s32 level            0x18
+    s32 sl_legacy_exp    0x1C  # exp, macro-renamed by sonar/legacy/math.h
+    s32 meseta           0x20
 end
 
 struct disp_data_part2 size 0x50 type "disp_data_part2" same
@@ -79,8 +67,8 @@ struct disp_data_part2 size 0x50 type "disp_data_part2" same
     s8  char_class           0x31
     s8  v2_flags             0x32
     u8  version              0x33
-    u32 v1_flags             0x34
-    u16 appearance_data[8]   0x38
+    u32 class_flags          0x34
+    s16 appearance_data[8]   0x38
     f32 proportions.x        0x48
     f32 proportions.y        0x4C
 end
@@ -103,11 +91,15 @@ struct TPlyDispConfig size 0x48 type "TPlyDispConfig" same
 end
 
 struct TPlyCharData size 0x41C type "TPlyCharData" same
-    TPlyInventory   m_inventory       0x000
-    player_stats    m_stats           0x34C
-    disp_data_part2 m_disp_part2      0x370
-    TPlyDispConfig  m_config          0x3C0
-    u8              m_tech_levels[20] 0x408 bytes
+    u8                m_num_items         0x000
+    u8                m_hp_materials_used 0x001
+    u8                m_tp_materials_used 0x002
+    u8                m_language          0x003
+    TPlyInventoryItem m_items[30]         0x004
+    player_stats      m_stats             0x34C
+    disp_data_part2   m_disp_part2        0x370
+    TPlyDispConfig    m_config            0x3C0
+    u8                m_tech_levels[20]   0x408 bytes
 end
 
 struct BankItemRecord size 0x18 type "BankItemRecord" same
@@ -144,8 +136,8 @@ struct WordSelectMessage size 0x1C type "WordSelectMessage" same
 end
 
 struct ChatShortcut size 0x54 type "ChatShortcut" same
-    u32 kind.value 0x00
-    union body 0x04 0x50 by kind.value
+    u32 value 0x00
+    union body 0x04 0x50 by value
     case 1
         u8                text[80]           0 bytes
     case 2
@@ -232,12 +224,16 @@ struct GuildCardEntry size 0x90 type "GuildCardEntry" same
     s8               char_class 0x8F
 end
 
+struct SavedGuildCard size 0x90 type "SavedGuildCard" same
+    GuildCardEntry card 0x00
+end
+
 struct CharacterSaveRecord size 0x2370 type "CharacterSaveRecord" same
     s32                    flags                   0x0000
     u32                    creation_seconds        0x0004
     u32                    magic                   0x0008
     s32                    play_time               0x000C
-    s32                    card_window_flags       0x0010
+    s32                    saved_options           0x0010
     u32                    save_count              0x0014
     u8                     account[28]             0x0018 bytes
     u8                     user_name[16]           0x0034 bytes
@@ -246,7 +242,7 @@ struct CharacterSaveRecord size 0x2370 type "CharacterSaveRecord" same
     s32                    bank_item_count         0x0248
     s32                    bank_meseta             0x024C
     BankItemRecord         bank_items[200]         0x0250
-    u8                     guild_card[144]         0x1510 bytes  # GuildCardEntry converted explicitly by card view
+    SavedGuildCard         guild_card              0x1510
     SymbolChatPreset       symbol_chat_presets[12] 0x15A0
     ChatShortcut           chat_shortcuts[20]      0x19C0
     u8                     short_mail_text[172]    0x2050 bytes

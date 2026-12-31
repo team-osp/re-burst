@@ -2,7 +2,7 @@
 // Online split-screen: isolate per-TProtocol* redirect IP/port so concurrent Ship/Block redirects never race.
 #include "online_split.h"
 
-void TProtocol::recv_port(packet &pkt) {
+void TProtocol::RcvPort(packet &pkt) {
     TRecvPort tmp = as(TRecvPort &, pkt);
     tmp.bswap();
 
@@ -18,7 +18,7 @@ void TProtocol::recv_port(packet &pkt) {
     m_packet_offset = 0;
     m_packet_size = 0;
 
-    if (send_login3()) {
+    if (SndLogin3()) {
         m_is_invalid_packet = true;
     }
 }

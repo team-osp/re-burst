@@ -37,19 +37,19 @@ void TLobby::run_task() {
         update_block_jump_list();
         break;
     case LOBBY_STATE_CONNECTION_LOST:
-        queue_join_entry_exit_on_input(this);
+        update_connection_lost();
         return;
     case LOBBY_STATE_MESSAGE:
-        update();
+        update_message_window();
         break;
-    case LOBBY_STATE_CARD_LIST:
-        update_card_list_window();
+    case LOBBY_STATE_DOWNLOAD_LIST:
+        update_download_list_window();
         break;
     case LOBBY_STATE_ERROR_MESSAGE:
-        update_short_list();
+        update_error_message_window();
         break;
     case LOBBY_STATE_LOBBY_TEXT:
-        handle_short_list_input();
+        update_lobby_text_window();
         break;
     case LOBBY_STATE_GAME_LIST_SELECT:
         handle_game_list_select();
@@ -58,7 +58,7 @@ void TLobby::run_task() {
         update_make_team_menu();
         break;
     case LOBBY_STATE_SCROLL_TEXT:
-        update_scroll_close();
+        update_scroll_text_window();
         break;
     case LOBBY_STATE_ARROW_MENU:
         handle_marker_menu();
@@ -74,12 +74,12 @@ void TLobby::run_task() {
         update_network_wait_icon();
     }
     r = query_task_active();
-    if (protocol_instance->m_is_invalid_packet != 0 || get_link_status() == 0 || r < 0) {
+    if (protocol_instance->m_is_invalid_packet != 0 || CableConnectCheck() == 0 || r < 0) {
         online_split_on_p1_disconnect();
         protocol_instance->m_is_invalid_packet = 0;
         close_windows_and_reset();
         if (r < 0) {
-            update_state();
+            on_connection_lost();
             return;
         }
         while (poll_memcard_result((s8)TAdSinglePlyChrSelectGC::get_chr_select_state()) == MEMCARD_RESULT_BUSY) {

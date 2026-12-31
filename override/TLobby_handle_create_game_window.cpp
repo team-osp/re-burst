@@ -21,7 +21,7 @@ void TLobby::handle_create_game_window() {
                 challenge_mode = (s8)lobby_make_team_window->get_mode() == GAME_PLAY_MODE_CHALLENGE;
                 episode = lobby_make_team_window->get_kind();
                 online_split_on_p1_create_room(name, password);
-                protocol_instance->send_create_game(name, password, difficulty, battle_mode, challenge_mode, episode);
+                protocol_instance->SndCreateGame(name, password, difficulty, battle_mode, challenge_mode, episode);
                 destroy_lobby_ui();
                 return;
             }

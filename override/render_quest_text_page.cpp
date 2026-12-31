@@ -55,7 +55,7 @@ void render_ask_text_page(void) {
             set_ask_text_run_attr(&ask_text_page_buffer[pos], w, 0);
         }
         pos += w;
-        if ((node = next_entry_group(node)) == NULL) {
+        if ((node = next_text_group(node)) == NULL) {
             break;
         }
     }

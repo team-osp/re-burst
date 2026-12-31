@@ -8,7 +8,7 @@
 #include "preburst_seam.h"
 
 void TScene::render_animated_map_section(SceneMaterialSection *scene_material_section, s32 flagged_only) {
-    TEffIndirect *texture;
+    TEffIndirectSet *texture;
     SceneMaterialAnimated *e;
     s32 i;
     NJS_OBJECT *node;
@@ -63,7 +63,7 @@ void TScene::render_animated_map_section(SceneMaterialSection *scene_material_se
         if (e->flags & 0x200) {
             SceneIndirectRecord *m = e->indirect;
             if (m != 0) {
-                TEffIndirect *tex = m->effect;
+                TEffIndirectSet *tex = m->effect;
                 if (tex != 0) {
                     enable_indirect_tev(texture = tex, m->sampler, m->scale, 0);
                     set_texture_list(scene_material_root->texlist);

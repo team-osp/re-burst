@@ -2,7 +2,7 @@
 // Each group's pop frees the host's copies its push made (seam/musyx.c). Everything else is the game's.
 #include "preburst_seam.h"
 
-s32 SoundControlState::pop_sound_groups(s32 pop_all) {
+s32 TSeSound::pop_sound_groups(s32 pop_all) {
     s32 idx;
     s32 n;
     fade_voice_channels(0);

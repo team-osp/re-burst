@@ -8,7 +8,7 @@
 #include "preburst_seam.h"
 #include <stddef.h>
 
-s32 TLobby::handle_msg_type1(s32 floor) {
+s32 load_quest_object_sets(s32 floor) {
     s32 type;
     s32 next_offset;
     s32 record_floor;

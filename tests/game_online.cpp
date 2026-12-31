@@ -111,7 +111,7 @@ void split_capacity_guards() {
     protocol->m_lobby_list_count = 15;
     for (int i = 0; i < 15; ++i) {
         protocol->m_lobby_entries[i].tag.m_guildcard_number = static_cast<u32>(i);
-        protocol->m_lobby_entries[i].smth = 0;
+        protocol->m_lobby_entries[i].unused = 0;
     }
 
     TProtocol* prev_proto = TLobby::protocol_instance;
@@ -162,12 +162,12 @@ void split_capacity_guards() {
     room.num_players = 1;
     CHECK(online_split_check_room_capacity(&room, err, sizeof err) == 0);
 
-    // 2. Visual Lobby 12-player capacity guard (Layer 1: 0x83 m_lobby_entries[].smth pre-flight).
+    // 2. Visual Lobby 12-player capacity guard (Layer 1: 0x83 m_lobby_entries[].unused pre-flight).
     set_party(2);
-    protocol->m_lobby_entries[0].smth = 12; // current lobby: never self-refuse
-    protocol->m_lobby_entries[1].smth = 10; // 10/12 -> 2 open slots: OK for 2P
-    protocol->m_lobby_entries[2].smth = 11; // 11/12 -> 1 open slot: refuse 2P
-    protocol->m_lobby_entries[3].smth = 12; // 12/12 -> 0 open slots: refuse 2P
+    protocol->m_lobby_entries[0].unused = 12; // current lobby: never self-refuse
+    protocol->m_lobby_entries[1].unused = 10; // 10/12 -> 2 open slots: OK for 2P
+    protocol->m_lobby_entries[2].unused = 11; // 11/12 -> 1 open slot: refuse 2P
+    protocol->m_lobby_entries[3].unused = 12; // 12/12 -> 0 open slots: refuse 2P
     CHECK(online_split_check_lobby_capacity(0, err, sizeof err) == 1);
     CHECK(online_split_check_lobby_capacity(1, err, sizeof err) == 1);
     CHECK(online_split_check_lobby_capacity(2, err, sizeof err) == 0);
@@ -175,21 +175,21 @@ void split_capacity_guards() {
     CHECK(online_split_check_lobby_capacity(3, err, sizeof err) == 0);
 
     set_party(3);
-    protocol->m_lobby_entries[1].smth = 9;  // 9/12 -> 3 open slots: OK for 3P
-    protocol->m_lobby_entries[2].smth = 10; // 10/12 -> 2 open slots: refuse 3P
+    protocol->m_lobby_entries[1].unused = 9;  // 9/12 -> 3 open slots: OK for 3P
+    protocol->m_lobby_entries[2].unused = 10; // 10/12 -> 2 open slots: refuse 3P
     CHECK(online_split_check_lobby_capacity(1, err, sizeof err) == 1);
     CHECK(online_split_check_lobby_capacity(2, err, sizeof err) == 0);
 
     set_party(4);
-    protocol->m_lobby_entries[1].smth = 8; // 8/12 -> 4 open slots: OK for 4P
-    protocol->m_lobby_entries[2].smth = 9; // 9/12 -> 3 open slots: refuse 4P
+    protocol->m_lobby_entries[1].unused = 8; // 8/12 -> 4 open slots: OK for 4P
+    protocol->m_lobby_entries[2].unused = 9; // 9/12 -> 3 open slots: refuse 4P
     CHECK(online_split_check_lobby_capacity(1, err, sizeof err) == 1);
     CHECK(online_split_check_lobby_capacity(2, err, sizeof err) == 0);
 
     // 3. Layer 2: Stale 0x83 cache followed by authoritative 0x67 showing 11 remote players + P1 = 12/12 ->
-    //    must increment capacity_refusals, refresh m_lobby_entries[4].smth = 12, and refuse subsequent pre-flight!
+    //    must increment capacity_refusals, refresh m_lobby_entries[4].unused = 12, and refuse subsequent pre-flight!
     set_party(2);
-    protocol->m_lobby_entries[4].smth = 0; // stale 0x83
+    protocol->m_lobby_entries[4].unused = 0; // stale 0x83
     CHECK(online_split_check_lobby_capacity(4, err, sizeof err) == 1);
     online_split_on_p1_room_change(4);
     preburst_online_split_get_state(&st);
@@ -206,7 +206,7 @@ void split_capacity_guards() {
     std::free(ents);
     preburst_online_split_get_state(&st);
     CHECK(st.capacity_refusals == refusals_before + 1);
-    CHECK(protocol->m_lobby_entries[4].smth == 12);
+    CHECK(protocol->m_lobby_entries[4].unused == 12);
     CHECK(online_split_check_lobby_capacity(4, err, sizeof err) == 0);
 
     // Clean up coordinator and protocol globals.

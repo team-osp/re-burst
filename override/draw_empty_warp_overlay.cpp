@@ -6,7 +6,7 @@
 void draw_empty_warp_overlay(void) {
     NJS_POINT2COL list;
     NJS_COLOR colors[4];
-    memcpy(colors, empty_warp_overlay_zero_vec, sizeof(colors));
+    memcpy(colors, empty_warp_overlay_colors, sizeof(colors));
     list.col = colors;
     list.tex = NULL;
     list.num = 4;

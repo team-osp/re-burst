@@ -8,5 +8,5 @@ void set_auto_disconnect_option(s32 client_id, s32 value) {
         value = 4;
     }
     (void)preburst_online_set_auto_disconnect(value);
-    set_card_window_flags(client_id, value << 10, -0x1C01);
+    set_saved_option_bits(client_id, value << 10, ~SAVED_OPTION_AUTO_DISCONNECT_MASK);
 }

@@ -104,17 +104,15 @@ void TWindowOptionCtrl::run_task() {
         state = STATE_SOUND_BALANCE;
     case STATE_SOUND_BALANCE:
         if (sound_balance_window->is_cancelled()) {
-            s16 b = sound_balance_window->get_sound_effect_gain();
-            set_sound_balance(sound_balance_window->get_music_gain(), b);
+            set_sound_balance(sound_balance_window->get_music_gain(), sound_balance_window->get_sound_effect_gain());
             state = STATE_OPEN_MAIN_MENU;
         } else if (sound_balance_window->is_active()) {
-            s16 b = sound_balance_window->get_sound_effect_gain();
-            set_sound_balance(sound_balance_window->get_music_gain(), b);
+            set_sound_balance(sound_balance_window->get_music_gain(), sound_balance_window->get_sound_effect_gain());
             state = STATE_OPEN_MAIN_MENU;
         }
         break;
     case STATE_CHECK_SNAPSHOT_FILE:
-        if (TObjBoss2Tunnel::check_snapshot_file() != SNAPSHOT_FILE_CHECK_FOUND) {
+        if (ScreenSnapshotCard::check_snapshot_file() != SNAPSHOT_FILE_CHECK_FOUND) {
             state = STATE_OPEN_CARD_SETUP;
         } else {
             start_snapshot_read();
@@ -122,7 +120,7 @@ void TWindowOptionCtrl::run_task() {
         }
         break;
     case STATE_READ_SNAPSHOT:
-        if (TObjBoss2Tunnel::poll_snapshot_card_access() != 0) {
+        if (ScreenSnapshotCard::poll_snapshot_card_access() != 0) {
             main_menu->open();
             if (snap_shot_window == NULL) {
                 snap_shot_window = create_snap_shot_window();
@@ -243,8 +241,8 @@ void TWindowOptionCtrl::run_task() {
         main_menu->open();
         state = STATE_SERIAL_INFO;
     case STATE_SERIAL_INFO:
-        if (test_pressed_buttons_packed(&controller_input_state.controllers[0], BUTTON_B | BUTTON_A) ||
-            test_controller_flag_4c_color(&controller_input_state.keyboard, BUTTON_B | BUTTON_A)) {
+        if (test_pressed_buttons_with_cstick(&controller_input_state.controllers[0], BUTTON_B | BUTTON_A) ||
+            test_pressed_buttons_with_sticks(&controller_input_state.keyboard, BUTTON_B | BUTTON_A)) {
             play_sound_effect(0x52F16, 0, 0, 0);
             state = STATE_OPEN_MAIN_MENU;
         }

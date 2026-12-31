@@ -12,12 +12,12 @@ namespace {
 
 uint64_t indirect_record_key(const IndirectDrawRecord &r) {
     uint32_t words[7];
-    std::memcpy(&words[0], &r.placement.position.x, sizeof(float));
-    std::memcpy(&words[1], &r.placement.position.y, sizeof(float));
-    std::memcpy(&words[2], &r.placement.position.z, sizeof(float));
-    words[3] = static_cast<uint32_t>(r.placement.angles.x);
-    words[4] = static_cast<uint32_t>(r.placement.angles.y);
-    words[5] = static_cast<uint32_t>(r.placement.angles.z);
+    std::memcpy(&words[0], &r.position.x, sizeof(float));
+    std::memcpy(&words[1], &r.position.y, sizeof(float));
+    std::memcpy(&words[2], &r.position.z, sizeof(float));
+    words[3] = static_cast<uint32_t>(r.angles.x);
+    words[4] = static_cast<uint32_t>(r.angles.y);
+    words[5] = static_cast<uint32_t>(r.angles.z);
     words[6] = static_cast<uint32_t>(r.effect_kind);
     uint64_t h = 0xcbf29ce484222325ull;
     for (uint32_t w : words) {
@@ -41,9 +41,9 @@ void TIndirectEffectDrawTask::render() {
         set_depth_buffer_settings_1();
         set_draw_list_mask(3);
         push_matrix();
-        post_translate_matrix(&this->entries[i].placement.position.x);
-        rotate_matrix_by_node_angles(&this->entries[i].placement.angles.x, 1);
-        play_indirect_effect_recipe(entry.effect_kind, 1, 1);
+        post_translate_matrix(&this->entries[i].position.x);
+        rotate_matrix_by_node_angles(&this->entries[i].angles.x, 1);
+        play_indirect_effect_recipe(this->entries[i].effect_kind, 1, 1);
         bind_capture_texture();
         setup_projection_tex_matrix();
         set_texture_list(entry.texlist);

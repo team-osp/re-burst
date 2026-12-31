@@ -8,24 +8,24 @@
 #include "preburst_seam.h"
 void TBoss2Joint::apply_flash_color() {
     u32 c;
-    TBoss2JointMaterial *mat;
+    u16 *mat;
     u32 low_mask = ~0xFF000000;
     if (joint_flags & SHELL_BROKEN) {
         c = color;
         mat = body_material;
-        preburst_models_store32(&mat->diffuse,
+        preburst_models_store32(mat,
                                 ((((c >> 16) & low_mask) | ((c << 16) & 0xFF000000)) & ~0xFF0000) | ((c << 16) & 0xFF0000));
-        preburst_models_store16(&mat->strip_head, preburst_models_load16(&mat->strip_head) | NJD_FST_UA);
-        preburst_models_store16(&((s16 *)mat)[-2], 0x2517);
-        preburst_models_store32(&rim_material->diffuse,
-                                (preburst_models_load32(&rim_material->diffuse) & ~0xFF00) | ((color >> 16) & 0xFF00));
+        preburst_models_store16(&mat[BODY_STRIP_HEAD], preburst_models_load16(&mat[BODY_STRIP_HEAD]) | NJD_FST_UA);
+        preburst_models_store16(&mat[BODY_MATERIAL_HEAD], NJD_FBS_SA | NJD_FBD_ISA | NJD_CM_DAS);
+        preburst_models_store32(rim_material,
+                                (preburst_models_load32(rim_material) & ~0xFF00) | ((color >> 16) & 0xFF00));
         return;
     }
     c = color;
     mat = body_material;
-    preburst_models_store32(&mat->diffuse,
+    preburst_models_store32(mat,
                             ((((c >> 16) & low_mask) | ((c << 16) & 0xFF000000)) & ~0xFF0000) | ((c << 16) & 0xFF0000));
-    preburst_models_store16(&mat->strip_head, preburst_models_load16(&mat->strip_head) & ~NJD_FST_UA);
-    preburst_models_store16(&((s16 *)mat)[-2], 0x2517);
-    preburst_models_store32(&rim_material->diffuse, preburst_models_load32(&rim_material->diffuse) | 0xFF00);
+    preburst_models_store16(&mat[BODY_STRIP_HEAD], preburst_models_load16(&mat[BODY_STRIP_HEAD]) & ~NJD_FST_UA);
+    preburst_models_store16(&mat[BODY_MATERIAL_HEAD], NJD_FBS_SA | NJD_FBD_ISA | NJD_CM_DAS);
+    preburst_models_store32(rim_material, preburst_models_load32(rim_material) | 0xFF00);
 }

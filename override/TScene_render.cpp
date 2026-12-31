@@ -37,8 +37,6 @@
 #include "preburst_seam.h"
 
 #if !defined(__DREAMCAST__)
-// The room visibility table update_room_visibility_from_camera reads (TScene.cpp's, loaded with the floor).
-extern void *floor_bin_buffer;
 // The matrix a node tree's walk saves for its nodes that take its rotation (ModelDrawContext.c's).
 extern "C" GC_Mtx node_saved_matrix;
 
@@ -260,7 +258,7 @@ bool rooms_by_marks() {
 // where the camera stands in none listed and the game falls back to cull_sections_within_map_radius.
 const s16 *listed_rooms(s32 *count) {
     const s32 room = find_section_at_position(&camera_ctrl_instance->pos);
-    const auto *table = static_cast<const RoomVisibilityTable *>(floor_bin_buffer);
+    const RoomVisibilityTable *table = floor_bin_buffer;
     if (room < 0 || table == NULL) {
         return NULL;
     }

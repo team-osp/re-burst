@@ -1,7 +1,6 @@
 // sonar-override: psov3 .text:0x80145804 portability
-// The palette's four colors stored in the console's byte order, as GX reads a palette (init_and_load_tlut's seam takes
-// TMEM's order), where the game's stores of each as a value leave the host's. Everything else is the game's.
-#include <sonar/endian.h>
+// Dreamcast menu font streaming: caches 16 KiB of S18all04.fon instead of loading the entire font file into
+// main RAM. Desktop matches MenuFont.cpp.
 #if defined(__DREAMCAST__) && !defined(PREBURST_DC_MENU_FONT_DECLARED)
 #define PREBURST_DC_MENU_FONT_DECLARED 1
 #include <dolphin/dvd.h>
@@ -42,14 +41,27 @@ void load_menu_font(void) {
     load_texture_list(menu_font_texture_list);
     for (m = 0; m < 2; m++) {
         menu_font_glyph_pixel_buffers[m] = menu_font_texture_list[0].textures[m].texture->surface->header.pixels;
-        clear_words(menu_font_glyph_pixel_buffers[m], MENU_FONT_PAGE_SIZE / sizeof(u32));
+        {
+            u32 *p = menu_font_glyph_pixel_buffers[m];
+            s32 n;
+            for (n = 0; n < (s32)(MENU_FONT_PAGE_SIZE / sizeof(u32)); n++) {
+                *p++ = 0;
+            }
+        }
     }
-    menu_font_palette = new s16[MENU_FONT_PALETTE_ENTRIES];
-    clear_words((u32 *)menu_font_palette, 64);
-    sl_store_be16(&menu_font_palette[0], 0xFFF);
-    sl_store_be16(&menu_font_palette[1], 0x3FFF);
-    sl_store_be16(&menu_font_palette[2], 0x5FFF);
-    sl_store_be16(&menu_font_palette[3], 0x7FFF);
+    menu_font_palette = new u16[MENU_FONT_PALETTE_ENTRIES];
+    {
+        u32 *p = (u32 *)menu_font_palette;
+        s32 n;
+        for (n = 0; n < 64; n++) {
+            *p++ = 0;
+        }
+    }
+    // GX reads the palette as big-endian halfwords.
+    pso_write_be16(&menu_font_palette[0], 0xFFF);
+    pso_write_be16(&menu_font_palette[1], 0x3FFF);
+    pso_write_be16(&menu_font_palette[2], 0x5FFF);
+    pso_write_be16(&menu_font_palette[3], 0x7FFF);
     set_texture_list(menu_font_texture_list);
     for (i = 0; i < 2; i++) {
         set_context_texture_palette_bank(i, 0);

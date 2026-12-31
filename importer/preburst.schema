@@ -142,11 +142,11 @@ struct DrawLineRecord size 0x2C type "DrawLineRecord" same
     f32  start.x            0x04        # TAdDrawLineCtrl.cpp:60-120
     f32  start.y            0x08
     f32  start.w            0x0C
-    u32  start.color.value  0x10        # TAdDrawLineCtrl.cpp:67,73,82,86
+    u32  start.color.color  0x10        # TAdDrawLineCtrl.cpp:67,73,82,86
     f32  end.x              0x14
     f32  end.y              0x18
     f32  end.w              0x1C
-    u32  end.color.value    0x20        # TAdDrawLineCtrl.cpp:68,115,119
+    u32  end.color.color    0x20        # TAdDrawLineCtrl.cpp:68,115,119
     f32  speed              0x24
     f32  width              0x28
 end

@@ -3,7 +3,7 @@
 // (seam/lights.c), as GXInitLightDir writes it.
 #include "preburst_seam.h"
 
-void TSceneDirectionalLight::submit_scene_light_direction() {
+void TLightBasic::submit_scene_light_direction() {
     init_distant_light(0, scene_light_state.view_direction.x, scene_light_state.view_direction.y,
                        scene_light_state.view_direction.z);
     preburst_light_direction(gx_light_objects, scene_light_state.view_direction.x, scene_light_state.view_direction.y,

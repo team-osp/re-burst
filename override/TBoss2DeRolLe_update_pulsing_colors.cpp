@@ -44,6 +44,6 @@ void TBoss2DeRolLe::update_pulsing_colors() {
         c = 0xFF000000;
         c |= v << 16;
         c |= v << 8;
-        preburst_models_store32(&boss2_derolle_segment_color_targets[i]->diffuse, SWAP_COLOR_HALVES(c));
+        preburst_models_store32(boss2_derolle_segment_color_targets[i], SWAP_COLOR_HALVES(c));
     }
 }

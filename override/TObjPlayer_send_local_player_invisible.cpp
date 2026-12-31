@@ -11,8 +11,8 @@ void TObjPlayer::send_local_player_invisible() {
     TObjPlayer *p;
     cmd.init();
     p = get_local_player();
-    if (p != NULL && (p == NULL || !p->is_remotely_controlled())) {
-        cmd.header.client_id = p->get_entity_id();
+    if (p != NULL && IS_NOT_REMOTE_PLAYER(p)) {
+        cmd.entity_id = p->get_entity_id();
         cmd.send();
     }
 }

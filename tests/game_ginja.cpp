@@ -1160,8 +1160,8 @@ int preburst_check_ginja_radar_view() {
         ninja_camera = NJS_CAMERA{0.0f, 2.0f, 20.0f, 0.0f, 0.0f, -1.0f, 0, 0x3555, -1.0f, -21000.0f};
         TCameraCtrl::up_vector = Vec{0.0f, 1.0f, 0.0f};
         // The radar's overhead cameras, above the origin looking down.
-        for (RadarMapViewState& v : radar_map_view_state)
-            v.camera = NJS_CAMERA{0.0f, 500.0f, 0.0f, 0.0f, -1.0f, 0.0f, 0, 0x3555, -1.0f, -10000.0f};
+        for (NJS_CAMERA& v : radar_map_view_state)
+            v = NJS_CAMERA{0.0f, 500.0f, 0.0f, 0.0f, -1.0f, 0.0f, 0, 0x3555, -1.0f, -10000.0f};
         // One player's marker, the tree, at the origin; the other slots empty.
         alignas(TRaderMapCore) static unsigned char core_storage[sizeof(TRaderMapCore)];
         TRaderMapCore* core = reinterpret_cast<TRaderMapCore*>(core_storage);

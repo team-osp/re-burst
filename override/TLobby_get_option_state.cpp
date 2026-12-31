@@ -3,7 +3,7 @@
 // port 4000.
 #include "online_split.h"
 
-s32 TLobby::get_option_state() {
+s32 get_option_state() {
     if (online_split_is_active()) {
         return 1;
     }

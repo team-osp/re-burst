@@ -6,7 +6,7 @@
 
 void *read_ninja_chunk(const u8 *file, u32 *offset, u32 *type, void *destination, u32 *size_out) {
     const u8 *p;
-    void *buf;
+    u8 *buf;
     s32 pos;
     s32 tag;
     u32 size;
@@ -64,9 +64,9 @@ void *read_ninja_chunk(const u8 *file, u32 *offset, u32 *type, void *destination
         goto bad;
     }
     if (destination == NULL) {
-        buf = alloc(size);
+        buf = (u8 *)alloc(size);
     } else {
-        buf = destination;
+        buf = (u8 *)destination;
     }
     if (buf == 0) {
         return 0;
@@ -127,8 +127,8 @@ next:
                 continue;
             }
             pos += off * 4;
-            if (*(uaddr *)((u8 *)buf + pos) != 0) {
-                *(uaddr *)((u8 *)buf + pos) += (uaddr)buf;
+            if (*(uaddr *)(buf + pos) != 0) {
+                *(uaddr *)(buf + pos) += (uaddr)buf;
             }
         }
     }

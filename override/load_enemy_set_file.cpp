@@ -16,7 +16,7 @@ s32 load_enemy_set_file(s32 idx, const char *filename) {
     s32 floor;
     const s32 fields = offsetof(EnemySetRecord, placement) + sizeof(EnemyPlacement);
     EnemySetRecord *rows;
-    replace_file_extension(name.s, (char *)filename, "e.dat");
+    replace_file_extension(name.s, filename, "e.dat");
     size = read_disc_file(name.s, map_set_file_buffer);
     if (size < 0) {
         return 0;
@@ -25,7 +25,7 @@ s32 load_enemy_set_file(s32 idx, const char *filename) {
         return 0;
     }
     n = size / (fields + 4);
-    rows = n > 0 ? (EnemySetRecord *)alloc(n * sizeof(EnemySetRecord)) : enemy_set_rows();
+    rows = n > 0 ? (EnemySetRecord *)alloc(n * sizeof(EnemySetRecord)) : map_set_file_buffer->enemies;
     if (rows == NULL) {
         return 0;
     }
@@ -37,7 +37,7 @@ s32 load_enemy_set_file(s32 idx, const char *filename) {
     }
     floor = get_floor_area(idx);
     reserve_enemy_set_actor_ids(rows, n, floor);
-    TLobby::init_floor_enemy_count(idx, rows, n * sizeof(EnemySetRecord));
+    init_floor_enemy_count(idx, rows, n * sizeof(EnemySetRecord));
     if (n > 0) {
         safe_free(rows);
     }

@@ -3,7 +3,7 @@
 // duplicate 0x60 broadcasts and dispatch targeted 0x62 packets inside ActiveSeatScope(seat).
 #include "online_split.h"
 
-void TProtocol::recv_pso_data(packet &pkt) {
+void TProtocol::RcvPsoData(packet &pkt) {
     TRecvPsoData tmp = as(TRecvPsoData &, pkt);
     tmp.bswap();
     const u8 outer_cmd = tmp.header.command;

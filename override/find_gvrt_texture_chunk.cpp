@@ -25,7 +25,7 @@ u32 *find_gvrt_texture_chunk(GvrTextureDesc *desc, u32 *out_id, u32 *data) {
             len = *p++;
             swap_gvrt_word(&len);
             if (out_id != NULL) {
-                *out_id = sl_load_be32(p);
+                *out_id = pso_read_be32(p);
             }
             p += len >> 2;
             break;

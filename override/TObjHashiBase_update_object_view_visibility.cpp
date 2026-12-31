@@ -21,13 +21,13 @@ s32 TObjHashiBase::update_object_view_visibility(f32 depth, f32 radius) {
     if (TMainTask::get_render_pass() == 1) {
         return visibility;
     }
-    if (xz_distance_squared((const Vec *)&camera_ctrl_instance->pos.x, &position) < (radius * radius)) {
+    if (xz_distance_squared(&camera_ctrl_instance->pos, &position) < (radius * radius)) {
         visibility = 1;
         return 1;
     }
     matrix_mult_vec(NULL, &position, &view);
     const Vec centre = view;
-    if (view.z > hashi_zero) {
+    if (view.z > 0.0f) {
         if (!preburst_distance_near(this, &centre.x, radius)) {
             visibility = 0;
             return 0;
@@ -40,12 +40,12 @@ s32 TObjHashiBase::update_object_view_visibility(f32 depth, f32 radius) {
         visibility = 0;
         return 0;
     }
-    if (view.x < hashi_zero) {
+    if (view.x < 0.0f) {
         view.x = __fmadds(camera_right.x, radius, position.x);
         view.y = __fmadds(camera_right.y, radius, position.y);
         view.z = __fmadds(camera_right.z, radius, position.z);
         project_world_to_screen(NULL, &view, screen);
-        if (screen[0] < hashi_zero && !preburst_distance_on_screen(this, screen[0], hashi_zero, hashi_screen_width)) {
+        if (screen[0] < 0.0f && !preburst_distance_on_screen(this, screen[0], 0.0f, 640.0f)) {
             if (!preburst_distance_near(this, &centre.x, radius)) {
                 visibility = 0;
                 return 0;
@@ -57,8 +57,8 @@ s32 TObjHashiBase::update_object_view_visibility(f32 depth, f32 radius) {
         view.y = __fnmsubs(camera_right.y, radius, position.y);
         view.z = __fnmsubs(camera_right.z, radius, position.z);
         project_world_to_screen(NULL, &view, screen);
-        if (screen[0] > hashi_screen_width &&
-            !preburst_distance_on_screen(this, screen[0], hashi_zero, hashi_screen_width)) {
+        if (screen[0] > 640.0f &&
+            !preburst_distance_on_screen(this, screen[0], 0.0f, 640.0f)) {
             if (!preburst_distance_near(this, &centre.x, radius)) {
                 visibility = 0;
                 return 0;

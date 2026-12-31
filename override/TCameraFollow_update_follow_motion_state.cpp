@@ -5,7 +5,7 @@
 // While a menu is open the C-Stick belongs to it, as on the console, and the camera holds still behind it.
 #include "preburst_seam.h"
 
-void TCameraFollow::update_follow_motion_state() {
+void TCamZelda::update_follow_motion_state() {
     if (preburst_free_camera_enabled() || (preburst_mouse_controls_enabled() && !is_split_screen())) {
         s32 view = is_split_screen() ? TCameraCtrl::get_camera_no() : 0;
         s32 player_id = TCameraCtrl::get_nth_view_player_id(view);

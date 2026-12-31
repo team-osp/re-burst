@@ -16,7 +16,7 @@ void setup_projection_texture(Vec *, Angle3 *, u32 flags) {
         calc_projection_screen_offset(&x, &y);
         if (flags & 0x80) {
             push_matrix();
-            fov_y = (f32)(reflection_angle_to_degrees * calc_camera_vertical_fov());
+            fov_y = (f32)(ANGLE_TO_DEGREES * calc_camera_vertical_fov());
             const f32 aspect = preburst_view_capture_aspect(1.1333334f);
             if (TCameraCtrl::is_view_offset()) {
                 preburst_view_capture_offset(&x, &y);

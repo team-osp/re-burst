@@ -3,7 +3,7 @@
 // checks).
 #include "online_split.h"
 
-void TProtocol::recv_message(packet &pkt) {
+void TProtocol::RcvMessage(packet &pkt) {
     TMessageBox tmp = as(TMessageBox &, pkt);
     tmp.bswap();
     if (!online_split_should_dispatch_inbound_chat_or_msg(this)) {

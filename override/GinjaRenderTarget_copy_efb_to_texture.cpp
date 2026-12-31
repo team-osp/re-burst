@@ -10,7 +10,7 @@
 // it is the floor reflection's seam.
 #include "preburst_seam.h"
 
-inline void GinjaRenderTarget::copy_efb_to_texture() {
+void GinjaRenderTarget::copy_efb_to_texture() {
     preburst_draw_depth(GX_FALSE, GX_ALWAYS, GX_TRUE);
     preburst_copy_clear_set(0, 0, 0, 0, GX_MAX_Z24);
     preburst_view_capture_wide(texture_list.textures->texture->surface->header.pixels, 640, 480, GX_TF_RGB565,

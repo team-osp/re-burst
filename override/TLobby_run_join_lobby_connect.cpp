@@ -14,8 +14,9 @@ void TLobby::run_join_lobby_connect(TObject *parent) {
         getDateStamp(&date);
         DateToSeconds(&date, &date_seconds);
         new TDialCut(parent);
-        join_state_flag = 1;
-        win = create_dialing_message_window(get_connection_message_text(TEXT_CONNECTION_MESSAGES_CONNECTING_TO_DNS), 1);
+        udp_disabled = 1;
+        win = TAdDialingMessageWindow::create_dialing_message_window(
+            get_connection_message_text(TEXT_CONNECTION_MESSAGES_CONNECTING_TO_DNS), 1);
         switch (lobby_server_choice_stub()) {
         case 0:
         case 1:
@@ -42,8 +43,8 @@ void TLobby::run_join_lobby_connect(TObject *parent) {
                 if (current_dialog_window != NULL) {
                     current_dialog_window->reparent_to_main_ctrl();
                 }
-                init_player_window_effect();
-                join_lobby_idle_timer = 0;
+                hold_local_player();
+                connection_lost_timer = 0;
                 lobby_state = LOBBY_STATE_CONNECTION_LOST;
                 connection_lost = 1;
                 return;

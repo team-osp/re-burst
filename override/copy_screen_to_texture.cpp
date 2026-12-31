@@ -19,7 +19,7 @@ void copy_screen_to_texture(s32 mode, NJS_POINT2 *center) {
     switch (mode) {
     case 0:
         if (center != NULL) {
-            copy_vec2(&corner, center);
+            corner = *center;
             corner.x -= 128.0f;
             corner.y -= 96.0f;
         } else {
@@ -33,11 +33,11 @@ void copy_screen_to_texture(s32 mode, NJS_POINT2 *center) {
         pos[1] = 144.0f;
         size[0] = 256.0f;
         size[1] = 192.0f;
-        if (test_previous_buttons_packed(pad, BUTTON_Z)) {
+        if (test_held_buttons_with_cstick(pad, BUTTON_Z)) {
             set_tev_swap_mode(0);
         }
         draw_textured_screen_quad(0xFFFFFFFF, pos, size, 1);
-        if (test_previous_buttons_packed(pad, BUTTON_Z)) {
+        if (test_held_buttons_with_cstick(pad, BUTTON_Z)) {
             init_tev_swap();
         }
         draw_capture_caption_bar();
@@ -53,11 +53,11 @@ void copy_screen_to_texture(s32 mode, NJS_POINT2 *center) {
         pos[1] = 144.0f;
         size[0] = 256.0f;
         size[1] = 192.0f;
-        if (test_previous_buttons_packed(pad, BUTTON_Z)) {
+        if (test_held_buttons_with_cstick(pad, BUTTON_Z)) {
             set_tev_swap_mode(0);
         }
         draw_textured_screen_quad(0xFFFFFFFF, pos, size, 0);
-        if (test_previous_buttons_packed(pad, BUTTON_Z)) {
+        if (test_held_buttons_with_cstick(pad, BUTTON_Z)) {
             init_tev_swap();
         }
         draw_capture_caption_bar();

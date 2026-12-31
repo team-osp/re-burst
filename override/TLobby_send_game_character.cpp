@@ -23,7 +23,7 @@ void TLobby::send_game_character() {
     memset(&blocked_senders, 0, sizeof(blocked_senders));
     blocked_senders.collect_active_card_ids();
     memset(&auto_reply, 0, sizeof(auto_reply));
-    if (get_flag_bit0() != 0) {
+    if (is_auto_reply_enabled() != 0) {
         auto_reply.header.flags = 1;
         strncpy(auto_reply.text, get_card_window_area(), sizeof(auto_reply.text));
     }
@@ -38,7 +38,7 @@ void TLobby::send_game_character() {
     challenge.battle_reserved_count_2 = card->online_battle.reserved_counts[1];
     challenge.battle_reserved_value_1 = card->online_battle.reserved_values[0];
     challenge.battle_reserved_value_2 = card->online_battle.reserved_values[1];
-    protocol_instance->send_update_chara_data_v2(*TAdSinglePlyChrSelectGC::get_char_index(0xFFFF), challenge,
-                                                 choice_search_config, blocked_senders, auto_reply, c);
+    protocol_instance->SndUpdateCharaData(*TAdSinglePlyChrSelectGC::get_char_index(0xFFFF), challenge,
+                                          choice_search_config, blocked_senders, auto_reply, c);
     online_split_send_game_character_all();
 }

@@ -34,18 +34,19 @@ void TAdMultiPlyChrSelectGC::update_select_slot() {
         return;
     }
     if (this->mode != MODE_SAVE && count_ready() < 2 && is_controller_connected(0) && preburst_ui_available() != 0 &&
-        test_pressed_buttons_packed(&controller_physical_port_bank.controllers[0], BUTTON_START)) {
+        test_pressed_buttons_with_cstick(&controller_physical_port_bank.controllers[0], BUTTON_START)) {
         play_sound_effect(0x52D01, 0, 0, 0);
         preburst_ui_open_players();
         return;
     }
     if (count_selected_slots() > 0) {
-        cancel_pressed = test_pressed_buttons_packed(
+        cancel_pressed = test_pressed_buttons_with_cstick(
             &controller_physical_port_bank.controllers[get_last_selected_player()], BUTTON_B);
     } else {
         cancel_pressed =
-            test_pressed_buttons_packed(&controller_physical_port_bank.controllers[(get_clamped_cursor())], BUTTON_B) ||
-            test_pressed_buttons_packed(&controller_physical_port_bank.controllers[0], BUTTON_B);
+            test_pressed_buttons_with_cstick(&controller_physical_port_bank.controllers[(get_clamped_cursor())],
+                                             BUTTON_B) ||
+            test_pressed_buttons_with_cstick(&controller_physical_port_bank.controllers[0], BUTTON_B);
     }
     if (cancel_pressed != 0) {
         play_sound_effect(0x52F16, 0, 0, 0);

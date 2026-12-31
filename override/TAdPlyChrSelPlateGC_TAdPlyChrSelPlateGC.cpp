@@ -1,23 +1,26 @@
 // sonar-override: psov3 .text:0x802C5040 portability
-// The character select's plates. The decompilation writes the new object through SelectionPlateInit, a structure at the
-// console's offsets cast from this: its name at 0, where CodeWarrior keeps TObject's m_name, and its count at 0x224. On
-// the host the vtable pointer is at 0 and a pointer is 8 bytes, so those stores land on the vtable pointer and on other
-// members, and the first run_task calls through the name's characters. Here each store names its member, in the
-// original's order. The plate's color is the layout's four bytes as the console's word, built by value, its top byte
-// first: the game copied the bytes into an NJS_COLOR, whose members the port names in the host's order
-// (include/pso/system/NinjaTypes.h), so the host's copy reversed them and the plates drew blue, not the layout's orange.
+// The character select's plates. The four static ChrSelPlateLayout tables initialize RgbaBytes positionally
+// ({ 0xDD, 0x90, 0x48, 0x00 } etc.), which on little-endian hosts fills { a, b, g, r } in declaration order
+// instead of { r, g, b, a } and draws the plates blue instead of orange. Read the four layout bytes in
+// console order (r, g, b, a) into active_color's named channels. Everything else is the game's.
 TAdPlyChrSelPlateGC::TAdPlyChrSelPlateGC(TObject *parent, ChrSelPlateLayout *layout) : TObject(parent) {
     s32 i;
-    m_name = TAdPlyChrSelPlateGC::name;
+    const u8 *c = reinterpret_cast<const u8 *>(&layout->color);
+    m_name = name;
     settings = layout->settings;
     animation_frame = -1;
     plate_count = 0;
-    for (i = 0; i < ARRAY_COUNT(plate_shown); ++i) {
+    for (i = 0; i < ARRAY_COUNT(plate_shown); i++) {
         plate_shown[i] = 0;
         plate_progress[i] = 0.0f;
-        plate_color[i].color = 0;
+        plate_color[i].r = 0;
+        plate_color[i].g = 0;
+        plate_color[i].b = 0;
+        plate_color[i].a = 0;
     }
-    copy_vec2(&plate_size, layout);
-    active_color.color = ((u32)layout->color[0] << 24) | ((u32)layout->color[1] << 16) |
-                         ((u32)layout->color[2] << 8) | layout->color[3];
+    plate_size = layout->size;
+    active_color.r = c[0];
+    active_color.g = c[1];
+    active_color.b = c[2];
+    active_color.a = c[3];
 }

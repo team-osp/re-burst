@@ -25,7 +25,7 @@ namespace preburst_import {
 
 // The importer's id and version, which the package records and the port's mount checks.
 inline constexpr char importer_name[] = "preburst";
-inline constexpr uint32_t importer_version = 2;
+inline constexpr uint32_t importer_version = 3;
 
 // ---- The rules (rules.cpp) ----
 

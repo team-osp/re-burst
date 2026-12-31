@@ -5,13 +5,20 @@
 
 void TWindowChat::run_task() {
     preburst_chat_tick(this->is_chat_in_use() != 0 ? 1 : 0);
-    if (!this->is_open() && !this->is_mode_bit4() && !this->is_visible()) {
-        this->handle_chat_input();
-        this->handle_input();
-        if (composer->has_text()) {
-            flags |= 4;
-            return;
-        }
-        flags &= ~0x4;
+    if (this->is_suspended()) {
+        return;
     }
+    if (this->has_submission()) {
+        return;
+    }
+    if (this->is_input_cancelled()) {
+        return;
+    }
+    this->handle_input_window_buttons();
+    this->update_input_window();
+    if (composer->has_text()) {
+        flags |= FLAG_HAS_TEXT;
+        return;
+    }
+    flags &= ~FLAG_HAS_TEXT;
 }

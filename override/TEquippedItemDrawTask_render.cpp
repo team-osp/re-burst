@@ -43,7 +43,7 @@ void TEquippedItemDrawTask::render() {
     saved_model_render_flags = model_render_flags;
     saved_chunk_polygon_flags_and_mask = chunk_polygon_flags_and_mask;
     saved_chunk_polygon_flags_or_mask = chunk_polygon_flags_or_mask;
-    copy_argb(&saved_model_draw_color, &model_material_color);
+    saved_model_draw_color = model_material_color;
     u32 *id = player_item_id_list->item_ids;
     s32 remaining = player_item_id_list->count;
     while (remaining != 0) {
@@ -53,7 +53,7 @@ void TEquippedItemDrawTask::render() {
             preburst_distance_render_each(item, render_equipped_item);
             preburst_object_end();
             set_default_alpha_blend();
-            copy_argb(&model_material_color, &saved_model_draw_color);
+            model_material_color = saved_model_draw_color;
             chunk_polygon_flags_and_mask = saved_chunk_polygon_flags_and_mask;
             chunk_polygon_flags_or_mask = saved_chunk_polygon_flags_or_mask;
             model_render_flags = saved_model_render_flags;

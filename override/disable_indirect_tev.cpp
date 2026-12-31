@@ -4,7 +4,7 @@
 // reads (seam/screen.c). Nothing retires it: it is the indirect lookup's seam.
 #include "preburst_seam.h"
 
-void disable_indirect_tev(TEffIndirect *effect, s32 direct) {
+void disable_indirect_tev(TEffIndirectSet *effect, s32 direct) {
     if (direct != 0) {
         preburst_draw_tev_direct(GX_TEVSTAGE1);
     } else {

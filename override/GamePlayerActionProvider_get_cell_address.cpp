@@ -5,7 +5,7 @@
 #include <dolphin/os/OSAlloc.h>
 #endif
 
-u8 *GamePlayerActionProvider::get_cell_address(s32 set, s32 slot) {
+u8 *TPlyMotionCtrlGame::get_cell_address(s32 set, s32 slot) {
 #if defined(__DREAMCAST__)
     set = (game_action_motion_buffer != NULL && OSReferentSize(game_action_motion_buffer) >= 0x80000u) ? (set & 1) : 0;
 #endif

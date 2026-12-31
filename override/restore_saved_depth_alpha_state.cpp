@@ -3,7 +3,7 @@
 #include "preburst_seam.h"
 
 void restore_saved_depth_alpha_state(void) {
-    depth_buffer_settings.copy(&saved_depth_alpha_scene_state);
+    depth_buffer_settings = saved_depth_alpha_scene_state;
     preburst_draw_alpha_compare(depth_buffer_settings.alpha_compare, 0, GX_AOP_AND, GX_ALWAYS, 0);
     preburst_draw_early_depth(depth_buffer_settings.z_before_tex);
     preburst_draw_depth(depth_buffer_settings.z_compare, depth_buffer_settings.z_func,

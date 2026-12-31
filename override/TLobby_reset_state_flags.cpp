@@ -3,7 +3,7 @@
 // companion non-ping packets queue cleanly in per-companion buffers.
 #include "online_split.h"
 
-void TLobby::reset_state_flags() {
+void TLobby::suspend_packet_handling() {
     buffer_reset();
     protocol_instance->m_handle_pings_only = 1;
     online_split_set_companions_pings_only(1);

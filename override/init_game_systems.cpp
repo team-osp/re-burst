@@ -8,7 +8,7 @@
 
 void init_game_systems(void) {
     VideoSystemConfig cfg;
-    void *lo;
+    u8 *lo;
     u8 *hi;
     u32 size;
     u8 *start;
@@ -19,7 +19,7 @@ void init_game_systems(void) {
     VIInit();
     PADInit();
     reset_projection_state();
-    lo = OSGetArenaLo();
+    lo = (u8 *)OSGetArenaLo();
     hi = (u8 *)OSGetArenaHi();
     cfg.render_mode = NULL;
     cfg.render_mode = (GXRenderModeObj *)preburst_render_mode(PREBURST_RENDER_MODE_NTSC_480_INT_DF);
@@ -107,14 +107,14 @@ void init_game_systems(void) {
     load_info_icon();
     alloc_item_drop_memory_pool();
     alloc_player_motion_aram();
-    TAdWarningBaseGC::init_heap();
+    TJoyBootCache::init_heap();
     load_ask_dictionary();
     request_chara_making_archives();
     load_effect_resources();
     init_particle_sprite_atlas();
     init_particle_buffer();
     init_disc_error_messages();
-    init_keyboard_buffer();
+    init_network_settings();
     TAdPlayerLoadGC::load_banner_files();
     load_player_data();
     init_account_entries();

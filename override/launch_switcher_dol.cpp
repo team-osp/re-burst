@@ -5,9 +5,9 @@
 
 s32 launch_switcher_dol(const char *url) {
     char buf[256];
-    s32 r = get_resource_file_size(switcher_dol_filename);
+    s32 r = get_resource_file_size("switcher.dol");
     u8 *v;
-    read_disc_file(switcher_dol_filename, v = resource_decompress_buffer);
+    read_disc_file("switcher.dol", v = resource_decompress_buffer);
     VISetBlack(1);
     VIFlush();
     VIWaitForRetrace();

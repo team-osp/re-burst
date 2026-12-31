@@ -32,14 +32,14 @@ void render_deferred_weapon_item(void *object) {
     set_draw_list_mask(1);
     item->render_equipped_deferred();
     set_default_alpha_blend();
-    copy_argb(&model_material_color, &saved_model_draw_color);
+    model_material_color = saved_model_draw_color;
     chunk_polygon_flags_and_mask = saved_chunk_polygon_flags_and_mask;
     chunk_polygon_flags_or_mask = saved_chunk_polygon_flags_or_mask;
     model_render_flags = saved_model_render_flags;
     set_draw_list_mask(2);
     item->render_equipped_deferred();
     set_default_alpha_blend();
-    copy_argb(&model_material_color, &saved_model_draw_color);
+    model_material_color = saved_model_draw_color;
     chunk_polygon_flags_and_mask = saved_chunk_polygon_flags_and_mask;
     chunk_polygon_flags_or_mask = saved_chunk_polygon_flags_or_mask;
     model_render_flags = saved_model_render_flags;
@@ -55,7 +55,7 @@ void TEquippedWeaponDrawTask::render() {
     saved_model_render_flags = model_render_flags;
     saved_chunk_polygon_flags_and_mask = chunk_polygon_flags_and_mask;
     saved_chunk_polygon_flags_or_mask = chunk_polygon_flags_or_mask;
-    copy_argb(&saved_model_draw_color, &model_material_color);
+    saved_model_draw_color = model_material_color;
     remaining = equipped_weapon_draw_queue->count;
     id = equipped_weapon_draw_queue->item_ids;
     while (remaining != 0) {
