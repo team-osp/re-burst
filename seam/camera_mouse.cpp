@@ -253,8 +253,8 @@ extern "C" int32_t preburst_mouse_controls_enabled(void) {
     return (mouse_controls_setting.id != 0 && sl_settings_get_bool(mouse_controls_setting)) ? 1 : 0;
 }
 
-extern "C" int32_t preburst_camera_free_step(int32_t view, int32_t port, int32_t close_up, int32_t* yaw_io,
-                                             float* eye_y_io, float* eye_z_io) {
+extern "C" int32_t preburst_camera_free_step(int32_t view, int32_t port, int32_t close_up, int32_t menu_open,
+                                             int32_t* yaw_io, float* eye_y_io, float* eye_z_io) {
     if (close_up != 0 || yaw_io == nullptr || eye_y_io == nullptr || eye_z_io == nullptr)
         return 0;
     if (view < 0 || view >= 4 || port < 0 || port >= 4)
@@ -271,7 +271,7 @@ extern "C" int32_t preburst_camera_free_step(int32_t view, int32_t port, int32_t
 
     float sx = 0.0f;
     float sy = 0.0f;
-    if (stick_cam) {
+    if (stick_cam && menu_open == 0) {
         const ControllerInputContext* pad = &controller_input_state.controllers[port];
         sx = static_cast<float>(pad->cstick_x) * kStickNormScale;
         sy = static_cast<float>(pad->cstick_y) * kStickNormScale;

@@ -937,6 +937,19 @@
       "unit": "psov3/pso/camera/TCameraCtrl"
     },
     {
+      "address": ".text:0x8006E310",
+      "begin": 3266,
+      "blob": "29bbf0f00661351a03c480fa8a85624c1e2701e0",
+      "end": 6919,
+      "file": "override/TCameraFollow_run_task.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/camera/TCameraFollow.cpp",
+      "symbol": "run_task__13TCameraFollowFv",
+      "text_sha256": "33e5deb462ce97a0a4ebb79da1d215fdf2caa94c1a3aba750dae89b8de088b65",
+      "unit": "psov3/pso/camera/TCameraFollow"
+    },
+    {
       "address": ".text:0x8006D6DC",
       "begin": 15890,
       "blob": "29bbf0f00661351a03c480fa8a85624c1e2701e0",
@@ -3274,6 +3287,19 @@
       "source": "src/pso/ui/chat/TWindowChat.cpp",
       "symbol": "__dt__11TWindowChatFv",
       "text_sha256": "d225d4064b217b38c0ea78c38d61557dd5fcd68dc4f0eec8fed5681cfe678044",
+      "unit": "psov3/pso/ui/chat/TWindowChat"
+    },
+    {
+      "address": ".text:0x802473C8",
+      "begin": 10084,
+      "blob": "cc4fa2b66f210caf0c7d295bfcfdc42bce3402c1",
+      "end": 11672,
+      "file": "override/TWindowChat_handle_dpad_shortcuts.cpp",
+      "kind": "change",
+      "module": "psov3",
+      "source": "src/pso/ui/chat/TWindowChat.cpp",
+      "symbol": "handle_dpad_shortcuts__11TWindowChatFv",
+      "text_sha256": "029076edce6c9c1986a008b084e268212c411f7f7f93567b7d3eb9cd58573bac",
       "unit": "psov3/pso/ui/chat/TWindowChat"
     },
     {
