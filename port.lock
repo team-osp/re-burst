@@ -2211,6 +2211,19 @@
       "unit": "psov3/pso/enemy/stelth/TObjEneMe3Stelth"
     },
     {
+      "address": ".text:0x800F53E8",
+      "begin": 6739,
+      "blob": "b291f753c48a76203ee5cdd4b8aed024c07afd41",
+      "end": 11052,
+      "file": "override/TObjEneMe3Stelth_load_shared_resources.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/enemy/stelth/TObjEneMe3Stelth.cpp",
+      "symbol": "load_shared_resources__16TObjEneMe3StelthFv",
+      "text_sha256": "5a954729c4d798ba1b9c0d8dbbc28b28e073b41666b5d03800475cac8b7285c3",
+      "unit": "psov3/pso/enemy/stelth/TObjEneMe3Stelth"
+    },
+    {
       "address": ".text:0x800F1CD4",
       "begin": 55041,
       "blob": "b291f753c48a76203ee5cdd4b8aed024c07afd41",
