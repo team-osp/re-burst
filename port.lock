@@ -4876,6 +4876,19 @@
       "unit": "psov3/pso/ui/CounterTextLookup"
     },
     {
+      "address": ".text:0x801F34C0",
+      "begin": 50222,
+      "blob": "066d68f4a7b1530ef4b325fb50527a7245b8949d",
+      "end": 50290,
+      "file": "override/get_field_d4.cpp",
+      "kind": "portability",
+      "module": "psov3",
+      "source": "src/pso/quest/QuestOpcodeHandlers.cpp",
+      "symbol": "get_field_d4__FPv",
+      "text_sha256": "99285f398caa13a83346deddbc160145de460690a78797e26e17525822314883",
+      "unit": "psov3/pso/quest/QuestOpcodeHandlers"
+    },
+    {
       "address": ".text:0x803DD430",
       "begin": 6754,
       "blob": "5d622b9fb1e00a36b8d37d5b4c01fe36f26de884",

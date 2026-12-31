@@ -3879,6 +3879,14 @@ types = "u8 from TObjPlayer"
 reason = "A player held as a byte pointer and used as TObjMotion, its base at offset 0"
 
 [[safe]]
+function = "qst_op_chat_bubble()"
+pattern = "cast"
+types = "TOInfo from TObjAction through get_field_d4"
+reason = """
+The object is read as TOInfo only once its name is one of the four classes that derive from TOInfo, whose bases down
+to TObjAction are single, so the pointer is theirs (override/get_field_d4.cpp)"""
+
+[[safe]]
 function = "qst_op_compute_bezier_curve_point()"
 pattern = "cast"
 types = "CurvePathPoint from u8"
@@ -4255,6 +4263,22 @@ reason = """
 TItemData's data1, the item's code, lies in the wire's little-endian order on either machine: its bytes are written
 and read as bytes, and its 16-bit fields only through bswap_16 or bswap_fields (sl_load_le16, porting.md: the
 game's swaps), so a byte here reads what the console's reads."""
+
+[[safe]]
+function = "qst_op_mesend()"
+pattern = "cast"
+types = "TOInfo from TObjAction through get_field_d4"
+reason = """
+The object is read as TOInfo only once its name is one of the four classes that derive from TOInfo, whose bases down
+to TObjAction are single, so the pointer is theirs (override/get_field_d4.cpp)"""
+
+[[safe]]
+function = "qst_op_message()"
+pattern = "cast"
+types = "TOInfo from TObjAction through get_field_d4"
+reason = """
+The object is read as TOInfo only once its name is one of the four classes that derive from TOInfo, whose bases down
+to TObjAction are single, so the pointer is theirs (override/get_field_d4.cpp)"""
 
 [[safe]]
 function = "qst_op_nop_F821(u8)"
