@@ -62,14 +62,14 @@ void TTecPlayerInfluence::spawn_support_tec_range_effect() {
             case TECHNIQUE_SHIFTA:
                 for (j = 0; j < ARRAY_COUNT(fx.w); j++) {
                     if (fx.w[j] != NULL) {
-                        fx.w[j]->set_tint_color(0xFFFF4D4D);
+                        fx.w[j]->set_tint_color(0xFFFF9999);
                     }
                 }
                 break;
             case TECHNIQUE_DEBAND:
                 for (k = 0; k < ARRAY_COUNT(fx.w); k++) {
                     if (fx.w[k] != NULL) {
-                        fx.w[k]->set_tint_color(0xFF4D66FF);
+                        fx.w[k]->set_tint_color(0xFF337FFF);
                     }
                 }
                 break;

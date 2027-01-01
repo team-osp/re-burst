@@ -4882,7 +4882,7 @@ written and read as bytes, and its 16-bit fields only through bswap_16 or bswap_
 porting.md: the game's swaps), so a byte here reads what the console's reads."""
 
 
-# --- override/BmlResource_BmlResource.cpp ---
+# --- override/portability/platform/BmlResource_BmlResource.cpp ---
 
 [[safe]]
 function = "BmlResource::BmlResource(s32, BmlResourceDescriptor *, BmlLoadCallback, void *, void *)"
@@ -4897,7 +4897,7 @@ types = "u8 from BmlArchiveHeader through TGStream::read_data"
 reason = "A BML archive's header, which the import writes in the host's order (importer/bml.cpp)"
 
 
-# --- override/G_SetTelepipeState_6x68_bswap.cpp ---
+# --- override/portability/debt/G_SetTelepipeState_6x68_bswap.cpp ---
 
 [[safe]]
 function = "G_SetTelepipeState_6x68::bswap()"
@@ -4908,7 +4908,7 @@ The fix: the room id's wire bytes, the high half little-endian as the console's 
 half big-endian, reached as bytes to be read or written by value"""
 
 
-# --- override/G_SetTelepipeState_6x68_send.cpp ---
+# --- override/portability/debt/G_SetTelepipeState_6x68_send.cpp ---
 
 [[safe]]
 function = "G_SetTelepipeState_6x68::send()"
@@ -4919,7 +4919,7 @@ The fix: the room id's wire bytes, the high half little-endian as the console's 
 half big-endian, reached as bytes to be read or written by value"""
 
 
-# --- override/LoadPvmFileTls.cpp ---
+# --- override/portability/platform/LoadPvmFileTls.cpp ---
 
 [[safe]]
 function = "LoadPvmFileTls(char *)"
@@ -4934,7 +4934,7 @@ types = "char from NJS_TEXNAME"
 reason = "A texture list, its names and their strings laid out in one allocation by the host's sizeof"
 
 
-# --- override/TAdPlyChrSelPlateGC_TAdPlyChrSelPlateGC.cpp ---
+# --- override/portability/debt/TAdPlyChrSelPlateGC_TAdPlyChrSelPlateGC.cpp ---
 
 [[safe]]
 function = "TAdPlyChrSelPlateGC::TAdPlyChrSelPlateGC(TObject *, ChrSelPlateLayout *)"
@@ -4945,7 +4945,7 @@ The portability override reads the four positionally initialized bytes of ChrSel
 (r, g, b, a) order into active_color's named channels."""
 
 
-# --- override/TAdSinglePlyChrSelectGC_load_character_from_card.cpp ---
+# --- override/change/TAdSinglePlyChrSelectGC_load_character_from_card.cpp ---
 
 [[safe]]
 function = "TAdSinglePlyChrSelectGC::load_character_from_card(int)"
@@ -4965,7 +4965,7 @@ A character read back from the card's file: the structures copied whole as the s
 order, and the metadata's name read as its characters."""
 
 
-# --- override/TAdSinglePlyChrSelectGC_save_online_character.cpp ---
+# --- override/change/TAdSinglePlyChrSelectGC_save_online_character.cpp ---
 
 [[safe]]
 function = "TAdSinglePlyChrSelectGC::save_online_character()"
@@ -4986,7 +4986,7 @@ the host's own structures in the host's order until step 18's GCI conversion (do
 every byte is read as the save wrote it"""
 
 
-# --- override/THeap_heap_alloc.cpp ---
+# --- override/portability/platform/THeap_heap_alloc.cpp ---
 
 [[safe]]
 function = "THeap::heap_alloc(size_t)"
@@ -4996,7 +4996,7 @@ reason = """
 The buffer holds the heap's node headers: the cast reads the records the game wrote there, as their own type."""
 
 
-# --- override/THeap_heap_free.cpp ---
+# --- override/portability/platform/THeap_heap_free.cpp ---
 
 [[safe]]
 function = "THeap::heap_free(void *)"
@@ -5007,7 +5007,7 @@ reason = """
 The heap's own node headers, written and read by THeap at sizeof(heap_node): the game's casts, kept"""
 
 
-# --- override/TLobby_drain_deferred_packets.cpp ---
+# --- override/portability/platform/TLobby_drain_deferred_packets.cpp ---
 
 [[safe]]
 function = "drain_deferred_packets()"
@@ -5026,7 +5026,7 @@ A received packet's bytes read as the packet's type, whose fields the game swaps
 order (porting.md: the game's swaps) before it reads them, or the header's single-byte command or flags."""
 
 
-# --- override/TLobby_handle_lobby_enter.cpp ---
+# --- override/change/TLobby_handle_lobby_enter.cpp ---
 
 [[safe]]
 function = "TLobby::handle_lobby_enter(TPlyJoinLobbyEntry *, int, int, int, int, int, int, int)"
@@ -5061,7 +5061,7 @@ An address's bytes in network order on either machine (set_ip_address's sl_store
 addresses), read a byte at a time or copied whole as the word: the console's bytes."""
 
 
-# --- override/TLobby_handle_msg_type1.cpp ---
+# --- override/portability/debt/TLobby_handle_msg_type1.cpp ---
 
 [[safe]]
 function = "load_quest_object_sets(s32)"
@@ -5072,7 +5072,7 @@ Quest .dat chunk stream parsed by QuestDatRecord headers whose fields are swappe
 bswap_32 before reading (porting.md: the game's swaps)."""
 
 
-# --- override/TLobby_handle_msg_type2.cpp ---
+# --- override/portability/debt/TLobby_handle_msg_type2.cpp ---
 
 [[safe]]
 function = "load_quest_enemy_sets(s32)"
@@ -5083,7 +5083,7 @@ Quest .dat chunk stream parsed by QuestDatRecord headers whose fields are swappe
 bswap_32 before reading (porting.md: the game's swaps)."""
 
 
-# --- override/TLobby_on_game_player_add.cpp ---
+# --- override/change/TLobby_on_game_player_add.cpp ---
 
 [[safe]]
 function = "TLobby::on_game_player_add(TPlyJoinLobbyEntry *, int, int)"
@@ -5118,7 +5118,7 @@ The address's bytes handed to the lobby's debug print stub, which prints nothing
 address, its bytes in network order"""
 
 
-# --- override/TLobby_remove_player.cpp ---
+# --- override/change/TLobby_remove_player.cpp ---
 
 [[safe]]
 function = "TLobby::remove_player(unsigned int, int, int)"
@@ -5153,7 +5153,7 @@ An address's bytes in network order on either machine (set_ip_address's sl_store
 addresses), read a byte at a time or copied whole as the word: the console's bytes."""
 
 
-# --- override/TObject_render_deferred_nodes.cpp ---
+# --- override/interpolation/TObject_render_deferred_nodes.cpp ---
 
 [[safe]]
 function = "TObject::render_deferred_nodes()"
@@ -5172,7 +5172,7 @@ The child's u16 deferral flag, copied as bytes from the drawing's copy of its po
 machine (seam/distance.cpp): the host's order on both sides"""
 
 
-# --- override/TProtocol_handle_cmd_02.cpp ---
+# --- override/change/TProtocol_handle_cmd_02.cpp ---
 
 [[safe]]
 function = "TProtocol::handle_cmd_02(packet &)"
@@ -5186,7 +5186,7 @@ game's swaps): its fields lie in the wire's little-endian order on either machin
 words over them, are the console's."""
 
 
-# --- override/TProtocol_parse_packet.cpp ---
+# --- override/change/TProtocol_parse_packet.cpp ---
 
 [[safe]]
 function = "TProtocol::parse_packet()"
@@ -5233,7 +5233,7 @@ A received packet's bytes read as the packet's type, whose fields the game swaps
 order (porting.md: the game's swaps) before it reads them, or the header's bytes alike: they are the console's."""
 
 
-# --- override/TProtocol_recv_pso_data.cpp ---
+# --- override/change/TProtocol_recv_pso_data.cpp ---
 
 [[safe]]
 function = "TProtocol::RcvPsoData(packet &)"
@@ -5272,7 +5272,7 @@ online_split_dispatch_inbound_6x / recv_pso_data_buf, whose fields are byte-swap
 read (porting.md: the game's swaps)."""
 
 
-# --- override/TProtocol_recv_pso_data_long.cpp ---
+# --- override/change/TProtocol_recv_pso_data_long.cpp ---
 
 [[safe]]
 function = "TProtocol::RcvPsoDataLong(packet &)"
@@ -5311,7 +5311,7 @@ online_split_dispatch_inbound_6x / recv_pso_data_buf, whose fields are byte-swap
 read (porting.md: the game's swaps)."""
 
 
-# --- override/TProtocol_send_cancel_trade.cpp ---
+# --- override/change/TProtocol_send_cancel_trade.cpp ---
 
 [[safe]]
 function = "TProtocol::send_cancel_trade()"
@@ -5324,7 +5324,7 @@ game's swaps): its fields lie in the wire's little-endian order on either machin
 words over them, are the console's."""
 
 
-# --- override/TProtocol_send_chat.cpp ---
+# --- override/change/TProtocol_send_chat.cpp ---
 
 [[safe]]
 function = "TProtocol::SndChat(TPlyGuildCardTag &, char *)"
@@ -5337,7 +5337,7 @@ in the wire's little-endian order on either machine, so its bytes, and the ciphe
 console's."""
 
 
-# --- override/TProtocol_send_quest_barrier.cpp ---
+# --- override/change/TProtocol_send_quest_barrier.cpp ---
 
 [[safe]]
 function = "TProtocol::send_quest_barrier()"
@@ -5350,7 +5350,7 @@ game's swaps): its fields lie in the wire's little-endian order on either machin
 words over them, are the console's."""
 
 
-# --- override/TProtocol_send_simple_mail.cpp ---
+# --- override/change/TProtocol_send_simple_mail.cpp ---
 
 [[safe]]
 function = "TProtocol::send_simple_mail(TChatMessage &)"
@@ -5363,7 +5363,7 @@ game's swaps): its fields lie in the wire's little-endian order on either machin
 words over them, are the console's."""
 
 
-# --- override/TProtocol_send_trade_list.cpp ---
+# --- override/change/TProtocol_send_trade_list.cpp ---
 
 [[safe]]
 function = "TProtocol::send_trade_list(TTradeList *)"
@@ -5376,7 +5376,7 @@ game's swaps): its fields lie in the wire's little-endian order on either machin
 words over them, are the console's."""
 
 
-# --- override/TProtocol_send_trade_ready.cpp ---
+# --- override/change/TProtocol_send_trade_ready.cpp ---
 
 [[safe]]
 function = "TProtocol::send_trade_ready()"
@@ -5389,7 +5389,7 @@ game's swaps): its fields lie in the wire's little-endian order on either machin
 words over them, are the console's."""
 
 
-# --- override/TScene_render.cpp ---
+# --- override/enhancement/TScene_render.cpp ---
 
 [[safe]]
 function = "listed_rooms(s32 *) [src/pso/system/scene/TScene.cpp]"
@@ -5400,7 +5400,7 @@ A room visibility table's section ids after its rooms, read as update_room_visib
 the import converts as 16-bit words (importer/table.cpp host_room_visibility)"""
 
 
-# --- override/TSocket_set_ip_address.cpp ---
+# --- override/portability/debt/TSocket_set_ip_address.cpp ---
 
 [[safe]]
 function = "TSocket::set_ip_address(u32)"
@@ -5412,7 +5412,7 @@ the network kit's addresses hold their bytes in network order): the word is only
 kit's addresses."""
 
 
-# --- override/TUdpSocket_open.cpp ---
+# --- override/portability/debt/TUdpSocket_open.cpp ---
 
 [[safe]]
 function = "TUdpSocket::open()"
@@ -5424,7 +5424,7 @@ the network kit's addresses hold their bytes in network order): the word is only
 kit's addresses."""
 
 
-# --- override/TUdpSocket_send.cpp ---
+# --- override/portability/debt/TUdpSocket_send.cpp ---
 
 [[safe]]
 function = "TUdpSocket::send(u8 *)"
@@ -5446,7 +5446,7 @@ the network kit's addresses hold their bytes in network order): the word is only
 kit's addresses."""
 
 
-# --- override/TUdpSocket_send_size.cpp ---
+# --- override/portability/debt/TUdpSocket_send_size.cpp ---
 
 [[safe]]
 function = "TUdpSocket::send(void *, size_t)"
@@ -5468,7 +5468,7 @@ the network kit's addresses hold their bytes in network order): the word is only
 kit's addresses."""
 
 
-# --- override/apply_pointer_relocations.cpp ---
+# --- override/seam/apply_pointer_relocations.cpp ---
 
 [[safe]]
 function = "apply_pointer_relocations(TLoadInfo *, RelFileTrailer *)"
@@ -5485,7 +5485,7 @@ reason = """
 A REL's trailer and its relocations' words at the host's width, which the importer lays out for the host."""
 
 
-# --- override/apply_rel_relocations.cpp ---
+# --- override/seam/apply_rel_relocations.cpp ---
 
 [[safe]]
 function = "apply_rel_relocations(TLoadInfo *)"
@@ -5502,7 +5502,7 @@ reason = """
 A REL's trailer and its relocations' words at the host's width, which the importer lays out for the host."""
 
 
-# --- override/broadcast_subcommand.cpp ---
+# --- override/change/broadcast_subcommand.cpp ---
 
 [[safe]]
 function = "broadcast_subcommand(game_subcommand *)"
@@ -5514,7 +5514,7 @@ sl_load_le16 and sl_load_le32 (porting.md: the game's swaps): its fields lie in 
 on either machine."""
 
 
-# --- override/build_best_candidate.cpp ---
+# --- override/portability/debt/build_best_candidate.cpp ---
 
 [[safe]]
 function = "build_best_candidate(s32, s32)"
@@ -5537,7 +5537,7 @@ writes and reads through one member (words for the JIS conversion, ids for learn
 chunks)."""
 
 
-# --- override/build_entry_candidates.cpp ---
+# --- override/portability/debt/build_entry_candidates.cpp ---
 
 [[safe]]
 function = "build_entry_candidates(AskEntryPrefix *)"
@@ -5577,7 +5577,7 @@ writes and reads through one member (words for the JIS conversion, ids for learn
 chunks)."""
 
 
-# --- override/copy_packet.cpp ---
+# --- override/portability/platform/copy_packet.cpp ---
 
 [[safe]]
 function = "copy_packet(packet *)"
@@ -5596,7 +5596,7 @@ A deferred packet, held as received in the protocol's little-endian order and re
 (porting.md: the game's swaps), or copied whole"""
 
 
-# --- override/cos_table_lookup.cpp ---
+# --- override/portability/debt/cos_table_lookup.cpp ---
 
 [[safe]]
 function = "cos_table_lookup(s32)"
@@ -5615,7 +5615,7 @@ A C fallback of the assembly: each load and store at a byte address is the instr
 floats of the sine and cosine table's pairs it addresses, so it reads them as they were written."""
 
 
-# --- override/game_subcommand_send.cpp ---
+# --- override/change/game_subcommand_send.cpp ---
 
 [[safe]]
 function = "game_subcommand::send()"
@@ -5626,7 +5626,7 @@ An outbound 6x subcommand already in wire little-endian byte order (the exact by
 TProtocol::send_pso_data) hashed byte-by-byte to match its server-relayed wire echo on Seat 0."""
 
 
-# --- override/init_game_systems.cpp ---
+# --- override/seam/init_game_systems.cpp ---
 
 [[safe]]
 function = "init_game_systems()"
@@ -5635,7 +5635,7 @@ types = "ChunkCachedVertex from u8"
 reason = "A buffer handed to a callee as its storage: the callee writes it before it reads it"
 
 
-# --- override/init_quest_script_context.cpp ---
+# --- override/portability/debt/init_quest_script_context.cpp ---
 
 [[safe]]
 function = "init_quest_script_context(QuestBinHeader *, QuestVmContext *)"
@@ -5663,7 +5663,7 @@ The quest number's own swap, bswap_16 (sl_load_le16, porting.md: the game's swap
 little-endian, and the code's address from the header's offset: no byte is read at another width."""
 
 
-# --- override/launch_switcher_dol.cpp ---
+# --- override/seam/launch_switcher_dol.cpp ---
 
 [[safe]]
 function = "launch_switcher_dol(char *)"
@@ -5673,7 +5673,7 @@ reason = """
 A DOL image handed to LaunchDol, whose seam never reads it: the port has none of the disc's other programs"""
 
 
-# --- override/load_area_enemy_set.cpp ---
+# --- override/portability/debt/load_area_enemy_set.cpp ---
 
 [[safe]]
 function = "load_area_enemy_set(s32, s32, s32, s32)"
@@ -5700,7 +5700,7 @@ MapSetFile is a tagged buffer holding either EnemySetRecord rows (for enemy set 
 (for object set files), never both at once."""
 
 
-# --- override/load_area_object_set.cpp ---
+# --- override/portability/debt/load_area_object_set.cpp ---
 
 [[safe]]
 function = "load_area_object_set(s32, s32, s32, s32)"
@@ -5727,7 +5727,7 @@ MapSetFile is a tagged buffer holding either EnemySetRecord rows (for enemy set 
 (for object set files), never both at once."""
 
 
-# --- override/load_enemy_set_file.cpp ---
+# --- override/portability/debt/load_enemy_set_file.cpp ---
 
 [[safe]]
 function = "load_enemy_set_file(s32, char *)"
@@ -5754,7 +5754,7 @@ MapSetFile is a tagged buffer holding either EnemySetRecord rows (for enemy set 
 (for object set files), never both at once."""
 
 
-# --- override/load_menu_font.cpp ---
+# --- override/portability/platform/load_menu_font.cpp ---
 
 [[safe]]
 function = "load_menu_font()"
@@ -5763,7 +5763,7 @@ types = "u32 from u16"
 reason = "The palette cleared to zero a word at a time: zero reads the same in either order."
 
 
-# --- override/load_nj_chunk_model_resource.cpp ---
+# --- override/seam/load_nj_chunk_model_resource.cpp ---
 
 [[safe]]
 function = "load_nj_chunk_model_resource(u8 *, u32 *, u32 *)"
@@ -5782,7 +5782,7 @@ A Ninja chunk's tag and size moved from the file's little-endian bytes and turne
 (bswap_u32, bswap_u32_in_place: sl_load_le32, porting.md: the game's swaps), so the values are the console's."""
 
 
-# --- override/load_object_set_file.cpp ---
+# --- override/portability/debt/load_object_set_file.cpp ---
 
 [[safe]]
 function = "load_object_set_file(s32, char *)"
@@ -5809,7 +5809,7 @@ MapSetFile is a tagged buffer holding either EnemySetRecord rows (for enemy set 
 (for object set files), never both at once."""
 
 
-# --- override/read_ninja_chunk.cpp ---
+# --- override/seam/read_ninja_chunk.cpp ---
 
 [[safe]]
 function = "read_ninja_chunk(u8 *, u32 *, u32 *, void *, u32 *)"
@@ -5839,7 +5839,7 @@ A Ninja chunk's tag and size moved from the file's little-endian bytes and turne
 (bswap_u32, bswap_u32_in_place: sl_load_le32, porting.md: the game's swaps), so the values are the console's."""
 
 
-# --- override/relocate_data_block_pointers.cpp ---
+# --- override/seam/relocate_data_block_pointers.cpp ---
 
 [[safe]]
 function = "relocate_data_block_pointers(void *, u32)"
@@ -5858,7 +5858,7 @@ Relocates host-width uaddr pointer slots inside a character-maker data block bui
 order by the importer (rel.shape_samples, importer/relocs.cpp)."""
 
 
-# --- override/rotate_matrix_by_node_angles.cpp ---
+# --- override/portability/debt/rotate_matrix_by_node_angles.cpp ---
 
 [[safe]]
 function = "rotate_matrix_by_node_angles(s32 *, u32)"
@@ -5870,7 +5870,7 @@ A C fallback of the assembly: each load and store at a byte address is the instr
 floats of the node's angle and matrix records it addresses, so it reads them as they were written."""
 
 
-# --- override/send_subcommand.cpp ---
+# --- override/change/send_subcommand.cpp ---
 
 [[safe]]
 function = "send_subcommand(game_subcommand *)"
@@ -5881,7 +5881,7 @@ An outbound 6x subcommand already in wire little-endian byte order (the exact by
 TProtocol::send_pso_data) hashed byte-by-byte to match its server-relayed wire echo on Seat 0."""
 
 
-# --- override/set_motion_row_stride.cpp ---
+# --- override/portability/debt/set_motion_row_stride.cpp ---
 
 [[safe]]
 function = "set_motion_row_stride(s32)"
@@ -5892,7 +5892,7 @@ The buffer holds a motion row's key counts after its key list, as the importer c
 the records the game read, as their own type."""
 
 
-# --- override/set_shape_motion_row_stride.cpp ---
+# --- override/portability/debt/set_shape_motion_row_stride.cpp ---
 
 [[safe]]
 function = "set_shape_motion_row_stride(s32)"
@@ -5903,7 +5903,7 @@ The buffer holds a shape motion row's key counts after its key list, as the impo
 the cast reads the records the game read, as their own type."""
 
 
-# --- override/sin_table_lookup.cpp ---
+# --- override/portability/debt/sin_table_lookup.cpp ---
 
 [[safe]]
 function = "sin_table_lookup(s32)"
@@ -5922,7 +5922,7 @@ A C fallback of the assembly: each load and store at a byte address is the instr
 floats of the sine and cosine table's pairs it addresses, so it reads them as they were written."""
 
 
-# --- override/transform_chunk_vertices_pos_normal.cpp ---
+# --- override/portability/debt/transform_chunk_vertices_pos_normal.cpp ---
 
 [[safe]]
 function = "transform_chunk_vertices_pos_normal(ChunkVertexJob *, ChunkPairedMatrix *)"
@@ -5935,7 +5935,7 @@ fields of a chunk vertex list, which the Ninja kit puts in the host's order fiel
 psq_l, the weights' u16 by lhzu), and of the paired matrices' it addresses, so it reads them as they were written."""
 
 
-# --- override/transform_chunk_vertices_weighted.cpp ---
+# --- override/portability/debt/transform_chunk_vertices_weighted.cpp ---
 
 [[safe]]
 function = "transform_chunk_vertices_weighted(ChunkVertexJob *, ChunkPairedMatrix *, u32)"
@@ -5967,7 +5967,7 @@ fields of a chunk vertex list, which the Ninja kit puts in the host's order fiel
 psq_l, the weights' u16 by lhzu), and of the paired matrices' it addresses, so it reads them as they were written."""
 
 
-# --- override/upload_font_glyph.cpp ---
+# --- override/seam/upload_font_glyph.cpp ---
 
 [[safe]]
 function = "upload_font_glyph(u16, MenuGlyphEntry *)"
