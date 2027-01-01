@@ -39,7 +39,8 @@
 #include "preburst_seam_internal.h"
 #include "pso/camera/TCameraCtrl.h"
 #include "pso/object/base/TObjAction.h"
-#include "pso/system/MainPhaseCheck.h"
+#include "pso/ui/keyboard/SystemBootInit.h"
+#include "pso/system/scene/OfflineGameScene.h"
 #include "pso/system/task/TMainTask.h"
 #include "pso/system/task/TObject.h"
 #include "pso/ui/TTitleMenu.h"
@@ -48,6 +49,7 @@
 #include "pso/ui/window/TWindowActionPalette.h"
 #include "pso/ui/window/TWindowAddition.h"
 #include "pso/ui/window/TWindowBase.h"
+#include "pso/ui/window/TWindowCondition.h"
 #include "pso/ui/window/TWindowCtrlMain.h"
 #include "pso/ui/window/TWindowFukidasi.h"
 #include "pso/ui/window/TWindowItemCursor.h"
@@ -226,10 +228,10 @@ sl_panel panel_of(const TWindowBase* w, int slot, bool split, int views, int cam
         flags |= SL_PANEL_SHOWN;
     if (balloon(w))
         flags |= SL_PANEL_ALONE;
-    float x = w->target_position[0];
-    float y = w->target_position[1];
-    float width = w->target_size[0];
-    float height = w->target_size[1];
+    float x = w->target_position.x;
+    float y = w->target_position.y;
+    float width = w->target_size.x;
+    float height = w->target_size.y;
     window_draw_scale(w, prev, out_sx, out_sy);
     if (width > 0.0f && height > 0.0f && (out_sx != 1.0f || out_sy != 1.0f)) {
         if ((w->window_flags & 0x4000) != 0) {
@@ -293,7 +295,7 @@ bool is_interactive_menu_window(const TWindowBase* w) {
         return false;
     if ((w->window_flags & 0x20) != 0 || balloon(w))
         return false;
-    if (!(w->target_size[0] > 0.0f && w->target_size[1] > 0.0f))
+    if (!(w->target_size.x > 0.0f && w->target_size.y > 0.0f))
         return false;
     return !is_plain_message_window(w);
 }
@@ -429,13 +431,13 @@ void addition_inner_rect(const TWindowAddition* w, float& inner_x, float& inner_
     const float my = (w->window_flags & 0x800) != 0 ? 0.0f : 10.0f;
     const float sx = w->content_scale[0] > 0.05f ? w->content_scale[0] : 1.0f;
     const float sy = w->content_scale[1] > 0.05f ? w->content_scale[1] : 1.0f;
-    const float fw = w->frame_size[0];
-    const float fh = w->frame_size[1];
-    float x = w->frame_position[0];
-    float y = w->frame_position[1];
+    const float fw = w->frame_size.x;
+    const float fh = w->frame_size.y;
+    float x = w->frame_position.x;
+    float y = w->frame_position.y;
     if ((w->window_flags & 0x4000) == 0) {
-        x = w->frame_position[0] + 0.5f * fw * (sx - 1.0f);
-        y = w->frame_position[1] + 0.5f * fh * (sy - 1.0f);
+        x = w->frame_position.x + 0.5f * fw * (sx - 1.0f);
+        y = w->frame_position.y + 0.5f * fh * (sy - 1.0f);
     }
     const float head_y = (w->window_flags & 0x40) != 0 ? 6.0f : 0.0f;
     const float scroll_r = (w->window_flags & 0x80) != 0 ? 5.0f : 0.0f;
@@ -504,18 +506,18 @@ bool try_hover_menu_node(TObject* node, const HoverPoint& hp, const sl_panel_pla
     if (w->m_name != nullptr && std::strcmp(w->m_name, "TWindowMenuMainMenu") == 0) {
         TWindowMenuMainMenu* menu = static_cast<TWindowMenuMainMenu*>(node);
         const bool ok = (w->window_flags & 1) != 0 && w->closing_tick == 0 && menu->get_menu_flag() == 0 &&
-                        !menu->is_flag_set() && !(menu->state_flags & 4) && w->frame_size[0] > 0.0f;
+                        !menu->is_flag_set() && !(menu->state_flags & 4) && w->frame_size.x > 0.0f;
         if (ok) {
             const float header_y = menu->is_not_split_screen() ? 51.0f : 39.0f;
-            const float wx0 = w->frame_position[0] + 10.0f;
-            const float wy0 = w->frame_position[1] + header_y;
-            const float wx1 = w->frame_position[0] + w->frame_size[0] - 10.0f;
+            const float wx0 = w->frame_position.x + 10.0f;
+            const float wy0 = w->frame_position.y + header_y;
+            const float wx1 = w->frame_position.x + w->frame_size.x - 10.0f;
             if (cx >= wx0 && cx <= wx1) {
                 for (int i = 0; i < 8; ++i) {
                     TMainMenuEntry* e = menu->slots[i];
                     if (e == nullptr)
                         break;
-                    const float ry0 = wy0 + e->position.current[1];
+                    const float ry0 = wy0 + e->position.current.y;
                     const float ry1 = ry0 + 16.0f;
                     if (cy >= ry0 && cy < ry1) {
                         if (menu->selected_slot != static_cast<s8>(i)) {
@@ -586,7 +588,7 @@ bool try_hover_menu_node(TObject* node, const HoverPoint& hp, const sl_panel_pla
         float ix = 0.0f, iy = 0.0f, iw = 0.0f, ih = 0.0f;
         addition_inner_rect(menu, ix, iy, iw, ih);
         const bool ok = (w->window_flags & 1) != 0 && w->closing_tick == 0 && !menu->is_selected() &&
-                        !menu->is_open() && menu->next_entry > 0 && iw > 0.0f && ih > 0.0f;
+                        !menu->is_decided() && menu->next_entry > 0 && iw > 0.0f && ih > 0.0f;
         if (ok && cx >= ix && cx <= ix + iw) {
             const float clip_y0 = iy + menu->scroll_offset[1];
             const float clip_y1 = clip_y0 + ih;
@@ -787,17 +789,17 @@ extern "C" void preburst_windows_render_viewport(int32_t viewport_index, void* r
         index++;
         const uint64_t drawn = preburst_screen_drawn();
         if (shared_window_draw_context != nullptr)
-            shared_window_draw_context->scale[0] = -1.0f;
+            shared_window_draw_context->scale.x = -1.0f;
         preburst_object_begin(child);
         child->render();
         preburst_object_end();
         if (preburst_screen_drawn() != drawn && shared_window_draw_context != nullptr &&
-            shared_window_draw_context->scale[0] > 0.0f && shared_window_draw_context->scale[1] > 0.0f &&
+            shared_window_draw_context->scale.x > 0.0f && shared_window_draw_context->scale.y > 0.0f &&
             w->closing_tick == 0 && (w->open_tick >= 8 || (w->window_flags & 0x2000) != 0)) {
             const float unscale_x = (split && (w->window_flags & 0x1000) == 0) ? TCameraCtrl::get_view_scale() : 1.0f;
             const float unscale_y = (split && (w->window_flags & 0x1000) == 0) ? TCameraCtrl::get_fov() : 1.0f;
-            const float measured_x = shared_window_draw_context->scale[0] * unscale_x;
-            const float measured_y = shared_window_draw_context->scale[1] * unscale_y;
+            const float measured_x = shared_window_draw_context->scale.x * unscale_x;
+            const float measured_y = shared_window_draw_context->scale.y * unscale_y;
             if (measured_x > 0.05f && measured_x <= 4.0f && measured_y > 0.05f && measured_y <= 4.0f) {
                 sx = measured_x;
                 sy = measured_y;

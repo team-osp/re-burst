@@ -137,7 +137,7 @@ jobs:
           if dirty:
               errors.append(f"decomp/ has uncommitted modifications:\n{dirty}")
 
-          # 2. Validate overrides listed in port.lock exist and use valid edit kinds.
+          # 2. Validate overrides listed in port.lock exist, use valid edit kinds, and live in their kind's folder.
           valid_kinds = {"seam", "portability", "interpolation", "enhancement", "change"}
           locked_overrides = set()
           for entry in lock.get("overrides", []):
@@ -149,6 +149,11 @@ jobs:
                   locked_overrides.add(rel)
               if kind not in valid_kinds:
                   errors.append(f"port.lock override {rel} has invalid kind '{kind}'")
+              elif kind == "portability":
+                  if not rel.startswith(("override/portability/platform/", "override/portability/debt/")):
+                      errors.append(f"portability override must live under override/portability/platform/ or override/portability/debt/: {rel}")
+              elif not rel.startswith(f"override/{kind}/"):
+                  errors.append(f"{kind} override must live under override/{kind}/: {rel}")
 
           for p in sorted((root / "override").rglob("*")):
               if p.is_file() and p.suffix in {".c", ".cpp", ".h", ".hpp"}:

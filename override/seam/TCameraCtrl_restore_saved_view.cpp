@@ -1,0 +1,23 @@
+// sonar-override: psov3 .text:0x80068EF0 seam
+// The saved view, restored: the game's lines, its scissor offset recorded for the draws (seam/screen.c).
+#include "preburst_seam.h"
+
+void TCameraCtrl::restore_saved_view() {
+    f32 offset_x;
+    f32 offset_y;
+    if (!is_split_screen()) {
+        view_params = saved_view_params;
+        offset_x = -(view_params.screen.projection.center_x - 320.0f);
+        offset_y = -(view_params.screen.projection.center_y - 240.0f);
+        if (offset_x == 0.0f && offset_y == 0.0f) {
+            view_offset_active = 0;
+        } else {
+            view_offset_active = 1;
+        }
+        preburst_draw_scissor_offset((s32)offset_x, (s32)offset_y);
+        set_screen_center(view_params.screen.projection.center_x, view_params.screen.projection.center_y);
+        if (camera_ctrl_instance != NULL) {
+            set_perspective_projection_from_fov(camera_ctrl_instance->fov, 1.1333334f, 1.0f, 21000.0f);
+        }
+    }
+}

@@ -18,7 +18,7 @@
 #include "pso/item/TItemLoad.h"
 #include "pso/item/TLoadInfo.h"
 #include "ginja/AllocatorCallbacks.h"
-#include "pso/system/DataBlockRelocation.h"
+#include "pso/ui/charcreate/TCMCharacter.h"
 #include "pso/system/MallocLoadFilePrc.h"
 #include "pso/system/NinjaChunk.h"
 #include "pso/system/NinjaTypes.h"

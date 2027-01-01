@@ -23,6 +23,7 @@
 #include "pso/camera/TCameraCtrl.h"
 #include "pso/object/base/TObjAction.h"
 #include "pso/system/ControllerInputState.h"
+#include "pso/system/scene/OfflineGameScene.h"
 
 namespace {
 

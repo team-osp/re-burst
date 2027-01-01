@@ -379,15 +379,15 @@ void gamecube_be_views_and_reload() {
     ch_v1->music_flags[0] = 0x11223344u;
     ch_v1->slots[0].chardata.m_stats.level = 19; // Lv 20
     ch_v1->slots[0].chardata.m_stats.meseta = 123456;
-    ch_v1->slots[0].chardata.m_stats.stats.atp = 420;
+    ch_v1->slots[0].chardata.m_stats.atp = 420;
     std::strncpy(ch_v1->slots[0].chardata.m_disp_part2.name, "\tECubeHero",
                  sizeof ch_v1->slots[0].chardata.m_disp_part2.name - 1);
     ch_v1->slots[0].chardata.m_disp_part2.char_class = 3; // RAmar
     ch_v1->slots[0].chardata.m_disp_part2.section_id = 5; // Pinkal
-    ch_v1->slots[0].chardata.m_inventory.m_num_items = 1;
-    ch_v1->slots[0].chardata.m_inventory.m_items[0].m_flags = 0x00000009u;
-    ch_v1->slots[0].chardata.m_inventory.m_items[0].m_data.id = 0x00010203u;
-    ch_v1->slots[0].chardata.m_inventory.m_items[0].m_data.data2.data_u32 = 0x78C8030Au;
+    ch_v1->slots[0].chardata.m_num_items = 1;
+    ch_v1->slots[0].chardata.m_items[0].m_flags = 0x00000009u;
+    ch_v1->slots[0].chardata.m_items[0].m_data.id = 0x00010203u;
+    ch_v1->slots[0].chardata.m_items[0].m_data.data2.data_u32 = 0x78C8030Au;
     ch_v1->slots[0].record.creation_seconds = 7777;
     ch_v1->slots[0].record.magic = 0xA205B064u;
     ch_v1->slots[0].record.bank_item_count = 1;
@@ -399,15 +399,15 @@ void gamecube_be_views_and_reload() {
     own_gc.tag.m_tag2 = 0x1234u;
     own_gc.tag.m_guildcard_number = 42009999u;
     own_gc.flags = 1;
-    std::memcpy(ch_v1->slots[0].record.guild_card, &own_gc, sizeof own_gc);
-    ch_v1->slots[0].record.chat_shortcuts[0].kind.value = CHAT_SHORTCUT_KIND_TEXT;
+    ch_v1->slots[0].record.guild_card.card = own_gc;
+    ch_v1->slots[0].record.chat_shortcuts[0].value = CHAT_SHORTCUT_KIND_TEXT;
     std::strncpy(ch_v1->slots[0].record.chat_shortcuts[0].body.text, "Hello GC!", 79);
-    ch_v1->slots[0].record.chat_shortcuts[1].kind.value = CHAT_SHORTCUT_KIND_WORD_SELECT;
+    ch_v1->slots[0].record.chat_shortcuts[1].value = CHAT_SHORTCUT_KIND_WORD_SELECT;
     ch_v1->slots[0].record.chat_shortcuts[1].body.message.count = 2;
     ch_v1->slots[0].record.chat_shortcuts[1].body.message.type = WORD_SELECT_MESSAGE_PHRASE;
     ch_v1->slots[0].record.chat_shortcuts[1].body.message.ids[0] = 0x0123;
     ch_v1->slots[0].record.chat_shortcuts[1].body.message.numeric_parameter = 999;
-    ch_v1->slots[0].record.chat_shortcuts[2].kind.value = CHAT_SHORTCUT_KIND_SYMBOL_CHAT;
+    ch_v1->slots[0].record.chat_shortcuts[2].value = CHAT_SHORTCUT_KIND_SYMBOL_CHAT;
     ch_v1->slots[0].record.chat_shortcuts[2].body.symbol_chat_preset = 4;
 
     auto* ch_v1_enc = new CharacterFile;
@@ -521,15 +521,14 @@ void gamecube_be_views_and_reload() {
     CHECK(got_ch->music_flags[0] == 0x11223344u);
     CHECK(got_ch->slots[0].chardata.m_stats.level == 19);
     CHECK(got_ch->slots[0].chardata.m_stats.meseta == 123456);
-    CHECK(got_ch->slots[0].chardata.m_stats.stats.atp == 420);
-    CHECK(got_ch->slots[0].chardata.m_inventory.m_items[0].m_flags == 0x00000009u);
-    CHECK(got_ch->slots[0].chardata.m_inventory.m_items[0].m_data.id == 0x00010203u);
-    CHECK(got_ch->slots[0].chardata.m_inventory.m_items[0].m_data.data2.data_u32 == 0x78C8030Au);
+    CHECK(got_ch->slots[0].chardata.m_stats.atp == 420);
+    CHECK(got_ch->slots[0].chardata.m_items[0].m_flags == 0x00000009u);
+    CHECK(got_ch->slots[0].chardata.m_items[0].m_data.id == 0x00010203u);
+    CHECK(got_ch->slots[0].chardata.m_items[0].m_data.data2.data_u32 == 0x78C8030Au);
     CHECK(got_ch->slots[0].record.bank_meseta == 50000);
     CHECK(got_ch->slots[0].record.bank_items[0].item.id == 0x00ABCDEFu);
     CHECK(got_ch->slots[0].record.bank_items[0].amount == 5);
-    GuildCardEntry got_own_gc{};
-    std::memcpy(&got_own_gc, got_ch->slots[0].record.guild_card, sizeof got_own_gc);
+    const GuildCardEntry& got_own_gc = got_ch->slots[0].record.guild_card.card;
     CHECK(got_own_gc.tag.m_tag2 == 0x1234u && got_own_gc.tag.m_guildcard_number == 42009999u);
     CHECK(std::strcmp(got_ch->slots[0].record.chat_shortcuts[0].body.text, "Hello GC!") == 0);
     CHECK(got_ch->slots[0].record.chat_shortcuts[1].body.message.ids[0] == 0x0123);

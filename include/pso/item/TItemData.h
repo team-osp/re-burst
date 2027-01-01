@@ -1,16 +1,16 @@
 // sonar-shadow: portability
 // pso-decomp's pso/item/TItemData.h, with one change: data2's first member is TItemDataWordBytes, so a table that
 // spells data2 by its four bytes, as the starting inventories' and challenge stages' mags do ({ { 0x28, 0, 0, 0x12 } },
-// PlayerClassStats.cpp, Challenge*Loadouts.cpp), holds the console's word for them. pre:burst keeps data2 in the
-// host's order, its word the console's value (pso-decomp-puns-e8000a1d.md), and reads a mag's bytes from the word
-// by value (override/TItemData_deserialize_mag.cpp); the bytes in memory order made a new mag's synchro 18 and
-// colour 40 where the console's are 40 and 18. preburst_byte_order checks every table mag. A decompilation that
-// spells the tables by data2's word, u32 data_u32 its first member (pso-decomp-data2-tables-8369a016.md), would
-// retire it.
+// PlayerClassParams.cpp, Challenge*Loadouts.cpp), holds the console's word for them. pre:burst keeps data2 in the
+// host's order, its word the console's value, matching data2.mag's host-ordered bytes; the bytes in memory order made
+// a new mag's synchro 18 and colour 40 where the console's are 40 and 18. preburst_byte_order checks every table mag.
+// A decompilation that spells the tables by data2's word, u32 data_u32 its first member, would retire it.
 #ifndef PSO_ITEM_TITEMDATA_H
 #define PSO_ITEM_TITEMDATA_H
 
 #include "types.h"
+#include "ByteOrder.h"
+#include "pso/item/ItemType.h"
 #include "pso/item/WeaponAttribute.h"
 #include "pso/item/item_pmt.h"
 #include "pso/player/PlayerStats.h"
@@ -93,6 +93,21 @@ struct TItemData {
         u32 data_u32;
         s32 price;  // a shop stock item's price
         s32 meseta; // a meseta item's amount
+
+        // A mag's synchro, IQ, photon blast flags and color live in the word's bytes, synchro in the top one.
+        struct MagBytes {
+#if PSO_LITTLE_ENDIAN
+            u8 color;
+            u8 photon_blast_flags;
+            u8 iq;
+            u8 synchro;
+#else
+            u8 synchro;
+            u8 iq;
+            u8 photon_blast_flags;
+            u8 color;
+#endif
+        } mag;
     } data2;
 
     // A letter's index in the alphabet (1 for 'a' or 'A'), 0 for anything else,
@@ -162,7 +177,7 @@ struct TItemData {
     void set_packed_value(u16 kill_count);
     void unpack_from_item(ObjectSetData *set);
     void pack_three_colors(const char *in);
-    s32 calc_action_flags(s32 mask, TObjPlayer *player);
+    u32 calc_action_flags(s32 mask, TObjPlayer *player);
     s32 calc_price();
     // calc_price, or 0 without an item.
     u16 get_packed_value();
@@ -170,11 +185,11 @@ struct TItemData {
     void add_mag_stat_bonuses(TObjPlayer *player, AttackParams *attack, ActorParamBlock *params, player_stats *stats,
                               EquipHpTpBonus *hp_tp);
     f32 get_set_bonus_multiplier(TObjPlayer *player);
+    void init_srank_weapon_item(const char *name, u8 group);
 };
 
 // The ItemPMT record for an item's type bytes, NULL for none.
 void *lookup_item_pmt_record(u8 *item);
-void init_srank_weapon_item(TItemData *item_data, const char *name, u8 group);
 // The help text of an item: its description, with a unit's modifier or a tool's count filled in.
 const char *format_item_description(TItemData *item);
 // The inventory icon of an item: 1-3 by weapon class for a weapon, 0 otherwise.
@@ -189,5 +204,9 @@ LAYOUT_ASSERT(ItemDataExtensionOffset, offsetof(TItemData, data2) == 0x10);
 struct ItemIconIndexTable {
     s32 w[19];
 };
+
+inline s32 TItemData::is_unit() {
+    return data1.data_u8[0] == ITEM_TYPE_ARMOR && data1.data_u8[1] == ARMOR_GROUP_UNIT;
+}
 
 #endif

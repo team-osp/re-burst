@@ -95,13 +95,14 @@ void check_script(const std::vector<uint8_t>& file) {
     ++totals.scripts;
 }
 
-// Never constructed: get_field_d4 reads only the name and the number.
+// Never constructed: get_info_script_id reads only the name and the number.
 alignas(16) unsigned char terminal_storage[sizeof(TOCapsuleAncient01)];
 
 } // namespace
 
-// The number a quest calls its speaking objects by (qst_op_message and the two like it, get_field_d4): a terminal's or
-// a capsule's script_id, as "Fragments of a Memory" calls its capsule in the Ruins 102. Any other object has none.
+// The number a quest calls its speaking objects by (qst_op_message and the two like it, get_info_script_id): a
+// terminal's or a capsule's script_id, as "Fragments of a Memory" calls its capsule in the Ruins 102. Any other object
+// has none.
 int preburst_check_quest_speaker() {
     TOInfo* const terminal = reinterpret_cast<TOInfo*>(terminal_storage);
     int failed = 0;
@@ -110,13 +111,14 @@ int preburst_check_quest_speaker() {
         std::memset(terminal_storage, 0, sizeof terminal_storage);
         terminal->m_name = name;
         terminal->script_id = 102;
-        if (get_field_d4(terminal) != 102) {
-            std::printf("preburst_quest_speaker: %s has the number %d, not 102\n", name, int(get_field_d4(terminal)));
+        if (get_info_script_id(terminal) != 102) {
+            std::printf("preburst_quest_speaker: %s has the number %d, not 102\n", name,
+                        int(get_info_script_id(terminal)));
             ++failed;
         }
     }
     terminal->m_name = "TODoor";
-    if (get_field_d4(terminal) != 0) {
+    if (get_info_script_id(terminal) != 0) {
         std::printf("preburst_quest_speaker: a door has a number\n");
         ++failed;
     }

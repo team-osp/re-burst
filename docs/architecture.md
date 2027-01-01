@@ -29,7 +29,8 @@ sonarlib replaces the console under it. The porting rules are
 ```
 decomp/          the game's code, as pso-decomp has it; never edited
 include/         headers the port shadows, each at the include path of the one it replaces
-override/        functions the port overrides, one a file, found by their address
+override/        functions the port overrides, one a file, found by their address and sorted by kind:
+                 seam/, change/, enhancement/, interpolation/, portability/platform/ and portability/debt/
 seam/            the port's own units: the frame, the screen, the views, the models and their draws, the lights,
                  the textures, the heap, the draws' owners, the boot, and the few names of MSL's the game uses
 adapter/         the program's main (preburst_port): it starts sonarlib and the kits and runs the game's main
@@ -405,18 +406,21 @@ changes. A conflict is left in `.sl_port/update/` to resolve.
 
 ### What the overrides are
 
-There are 443 overrides and 11 shadowed headers. By kind, `./preburst status` counts:
+There are 543 overrides and 14 shadowed headers, sorted by folder under `override/` to separate intentional port and
+platform architecture from retirable decompilation debt. By kind, `./preburst status` counts:
 
-| Kind | Overrides | What they are |
-|---|---|---|
-| `seam` | 246 | The port itself: the frame, the screen, the views, the relocators, the draws' entries and leaves, the shadow pass, captures and TEV set-ups, the strips, the windows' layout, the integrity check, movies, and the start of the disc's other programs |
-| `portability` | 155 | What the decompilation, as it is, cannot run on a 64-bit little-endian host |
-| `enhancement` | 25 | The draw distance's hooks and scene lighting/effect hooks |
-| `interpolation` | 10 | The object walks, sub-part owners, and `TObject`'s destructor, which own the draws' ids |
-| `change` | 7 | The skippable logos, movie seam entry, and online play's five: the network's settings, the server, the server list's two and the license's save (Online play) |
+| Folder | Kind | Overrides | What they are |
+|---|---|---:|---|
+| `override/seam/` | `seam` | 249 | The port itself: the frame, the screen, the views, the relocators, the draws' entries and leaves, the shadow pass, captures and TEV set-ups, the strips, GPU chunk-material writes, the windows' layout, the integrity check, movies, and the start of the disc's other programs |
+| `override/change/` | `change` | 116 | Intentional feature changes: online split-screen co-op, online server list/settings/license flow, mouse/stick camera, skippable logos, HUD/menu extensions, and live settings |
+| `override/enhancement/` | `enhancement` | 31 | The draw distance's hooks and scene lighting/fog/effect hooks |
+| `override/interpolation/` | `interpolation` | 12 | The object walks, sub-part owners, indirect effects, and `TObject`'s destructor, which own the draws' ids |
+| `override/portability/platform/` | `portability` | 41 | Intentional platform support: stock 16 MiB Dreamcast streaming/bounds (29) and permanent host runtime/heap/OS architecture (12) |
+| `override/portability/debt/` | `portability` | 94 | Retirable decompilation and original-console debt: PPC inline assembly in C (27) and byte-order, 64-bit stride, compiler/ABI linkage, and original-game UB fixes (67) |
 
-The seams stay: they are the port. The portability overrides each name the decompilation's change that retires them,
-and are reported to pso-decomp, never fixed here. By cause they are:
+The seams, changes, enhancements, interpolations, and `portability/platform/` stay: they are the port and its target
+platforms. The `portability/debt/` overrides each name the decompilation change that retires them, and are reported to
+pso-decomp, never fixed in `decomp/`. By cause they are:
 
 - **C for the game's assembly.** Paired-single math and MusyX's DSP effects, until pso-decomp writes them in C.
 - **Byte order.** CRI's ADX reads its streams in place, big-endian; the game's swaps, the network's ports and

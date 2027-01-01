@@ -33,7 +33,9 @@
 #include "pso/network/protocol/commands.h"
 #include "pso/network/protocol/packet_classes.h"
 #include "pso/network/protocol/subcmd_6x.h"
+#include "pso/network/protocol/subcmd_6x_player.h"
 #include "pso/object/base/TObjAction.h"
+#include "pso/object/base/TObjMotionInline.h"
 #include "pso/player/PlayerSlots.h"
 #include "pso/player/TObjPlayer.h"
 #include "pso/player/TPlyCharData.h"
@@ -416,7 +418,7 @@ void destroy_all_companions(bool send_logout_first) {
         CompanionSeat& c = g_coord.comp[s];
         if (c.proto != NULL) {
             if (send_logout_first && c.proto->m_connected != 0) {
-                c.proto->send_logout();
+                c.proto->SndLogout();
             }
             destroy_companion_protocol(s);
         } else {
@@ -536,10 +538,9 @@ void upload_seat_character(int seat, bool is_update_98) {
     challenge.battle_reserved_value_2 = card->online_battle.reserved_values[1];
 
     if (is_update_98) {
-        c.proto->send_update_chara_data_v2(*chr, challenge, choice_search_config, blocked_senders, auto_reply,
-                                           info_board);
+        c.proto->SndUpdateCharaData(*chr, challenge, choice_search_config, blocked_senders, auto_reply, info_board);
     } else {
-        c.proto->send_chara_data_v2(*chr, challenge, choice_search_config, blocked_senders, auto_reply, info_board);
+        c.proto->SndCharaData(*chr, challenge, choice_search_config, blocked_senders, auto_reply, info_board);
     }
 }
 
@@ -567,7 +568,7 @@ void trigger_party_disconnect(int failed_seat, const char* reason) {
     g_coord.disconnect_reported = 1;
     teardown_split_session(true, true);
 
-    if (TLobby::join_lobby_controller != NULL && TLobby::lobby_state != LOBBY_STATE_CONNECTION_LOST) {
+    if (TLobby::instance != NULL && TLobby::lobby_state != LOBBY_STATE_CONNECTION_LOST) {
         if (failed_seat > 0) {
             if (reason != NULL && reason[0] != '\0') {
                 snprintf(g_disconnect_dialog_buf, sizeof(g_disconnect_dialog_buf),
@@ -584,8 +585,8 @@ void trigger_party_disconnect(int failed_seat, const char* reason) {
         if (TLobby::current_dialog_window != NULL) {
             TLobby::current_dialog_window->reparent_to_main_ctrl();
         }
-        TLobby::init_player_window_effect();
-        TLobby::join_lobby_idle_timer = 0;
+        hold_local_player();
+        TLobby::connection_lost_timer = 0;
         TLobby::lobby_state = LOBBY_STATE_CONNECTION_LOST;
         if (TLobby::protocol_instance != NULL) {
             TLobby::protocol_instance->m_is_invalid_packet |= 1;
@@ -625,7 +626,7 @@ void rollback_lobby_switch(const char* notice) {
         c.nav_cursor = g_coord.nav_count;
         if (c.proto != NULL && c.proto->m_connected != 0 && c.current_lobby != from &&
             from < c.proto->m_lobby_list_count) {
-            c.proto->send_room_change(from);
+            c.proto->SndRoomChange(from);
             c.state = COMP_RETURNING_LOBBY;
             c.target_lobby = from;
             c.room_retries = 0;
@@ -880,7 +881,7 @@ void comp_on_08(int entry_count, GameListEntry* entries, GameListEntry&) {
     }
     SL_INFO("preburst", "online_split: P%d joining room '%s' (flags=0x%X, players=%u)", seat + 1, entries[matched].name,
             (unsigned)entries[matched].flags, (unsigned)entries[matched].num_players);
-    c.proto->send_action(entries[matched], "", g_coord.room.password);
+    c.proto->SndAction(entries[matched], "", g_coord.room.password);
     c.state = COMP_JOIN_SENT;
     c.retry_cooldown = 0;
     c.state_ticks = 0;
@@ -914,7 +915,7 @@ void finish_companion_spawn_and_burst(int seat) {
         }
         TObjPlayer* plr = create_player_object(cid, PLAYER_CONTROL_ROLE_LOCAL + pad, chr);
         if (plr != NULL) {
-            plr->guild_card_tag.copy_from(reinterpret_cast<PlayerGuildCardTag*>(&c.proto->m_guildcard_tag));
+            plr->guild_card_tag = *reinterpret_cast<PlayerGuildCardTag*>(&c.proto->m_guildcard_tag);
             plr->reset_motion_fields();
             strncpy(lobby_player_names[cid], plr->get_name(), sizeof(lobby_player_names[0]) - 1);
             lobby_player_names[cid][sizeof(lobby_player_names[0]) - 1] = '\0';
@@ -1012,7 +1013,7 @@ void comp_on_01_error(const char* msg) {
             const int next_idx = ((c.target_lobby >= 0 ? c.target_lobby : 0) + 1) % c.proto->m_lobby_list_count;
             c.target_lobby = next_idx;
             c.state_ticks = 0;
-            c.proto->send_room_change(next_idx);
+            c.proto->SndRoomChange(next_idx);
         } else {
             c.state = COMP_IN_LOBBY;
             c.state_ticks = 0;
@@ -1163,7 +1164,7 @@ void advance_companion_nav(int seat) {
             if (matched >= 0 && matched < count) {
                 SL_INFO("preburst", "online_split: P%d mirroring dir select '%s' (idx=%d)", seat + 1,
                         c.proto->m_game_entries[matched].name, matched);
-                c.proto->send_action(c.proto->m_game_entries[matched], step.action_title, "");
+                c.proto->SndAction(c.proto->m_game_entries[matched], step.action_title, "");
                 c.has_dir_list = 0;
                 c.dir_request_sent = 0;
                 c.nav_cursor++;
@@ -1183,7 +1184,7 @@ void advance_companion_nav(int seat) {
             if (c.current_lobby == step.lobby_idx && c.current_block == g_coord.p1_block) {
                 c.nav_cursor++;
             } else if (c.proto->m_lobby_list_count > step.lobby_idx && step.lobby_idx >= 0) {
-                c.proto->send_room_change(step.lobby_idx);
+                c.proto->SndRoomChange(step.lobby_idx);
                 c.state = COMP_CHANGING_LOBBY;
                 c.target_lobby = step.lobby_idx;
                 c.state_ticks = 0;
@@ -1853,7 +1854,7 @@ void online_split_tick(void) {
             if (c.retry_cooldown > 0) {
                 c.retry_cooldown--;
             } else {
-                c.proto->send_game_list();
+                c.proto->SndGameList();
                 c.state = COMP_WAIT_GAME_LIST;
                 c.state_ticks = 0;
             }
@@ -1878,7 +1879,7 @@ void online_split_tick(void) {
             char msg[256];
             snprintf(msg, sizeof(msg), "%s", g_coord.pending_lobby_notice);
             g_coord.pending_lobby_notice[0] = '\0';
-            TLobby::init_player_window_effect();
+            hold_local_player();
             handle_error(msg);
             return;
         }
@@ -1906,7 +1907,7 @@ void online_split_tick(void) {
                     CompanionSeat& c = g_coord.comp[s];
                     if (c.proto != NULL && c.proto->m_connected != 0 && c.current_lobby != alt_lobby &&
                         alt_lobby < c.proto->m_lobby_list_count) {
-                        c.proto->send_room_change(alt_lobby);
+                        c.proto->SndRoomChange(alt_lobby);
                         c.state = COMP_RETURNING_LOBBY;
                         c.target_lobby = alt_lobby;
                         c.room_retries = 0;
@@ -1945,7 +1946,7 @@ int online_split_check_lobby_capacity(int lobby_idx, char* err_out, int err_cap)
     }
     if (TLobby::protocol_instance != NULL && lobby_idx >= 0 &&
         lobby_idx < TLobby::protocol_instance->m_lobby_list_count && lobby_idx < 16) {
-        const u32 raw_count = TLobby::protocol_instance->m_lobby_entries[lobby_idx].smth;
+        const u32 raw_count = TLobby::protocol_instance->m_lobby_entries[lobby_idx].unused;
         if (raw_count <= (u32)kLobbyMaxPlayers) {
             int already_there = 0;
             for (int s = 1; s < g_coord.seat_count; ++s) {
@@ -2023,7 +2024,7 @@ void online_split_on_p1_lobby_enter(const TPlyJoinLobbyEntry* ents, int n, int l
     g_coord.p1_lobby_other_players = other_players;
     if (TLobby::protocol_instance != NULL && lobby >= 0 && lobby < TLobby::protocol_instance->m_lobby_list_count &&
         lobby < 16 && n >= 0 && n <= kLobbyMaxPlayers) {
-        TLobby::protocol_instance->m_lobby_entries[lobby].smth = (u32)n;
+        TLobby::protocol_instance->m_lobby_entries[lobby].unused = (u32)n;
     }
 
     if (g_coord.lobby_switch_pending) {
@@ -2071,7 +2072,7 @@ void online_split_on_p1_seq_jump(const TRecvPort* port_info, const TPlyMeetUserE
             c.state_ticks = 0;
             c.current_lobby = -1;
             c.current_block = -1;
-            c.proto->seq_jump(port_copy, ext_copy);
+            c.proto->SeqJump(port_copy, ext_copy);
         }
     }
 }
@@ -2232,7 +2233,7 @@ void online_split_on_return_to_lobby_room_change(int lobby_idx) {
             if (c.state == COMP_IN_LOBBY && c.current_lobby == idx && c.current_block == g_coord.p1_block) {
                 continue;
             }
-            c.proto->send_room_change(idx);
+            c.proto->SndRoomChange(idx);
             c.state = COMP_RETURNING_LOBBY;
             c.target_lobby = idx;
             c.room_retries = 0;
@@ -2281,7 +2282,7 @@ void online_split_send_logout_all(void) {
     }
     for (int s = 1; s < g_coord.seat_count; ++s) {
         if (g_coord.comp[s].proto != NULL && g_coord.comp[s].proto->m_connected != 0) {
-            g_coord.comp[s].proto->send_logout();
+            g_coord.comp[s].proto->SndLogout();
         }
     }
 }
@@ -2473,7 +2474,7 @@ void online_split_send_floor_warp_companions(u16 dest_floor) {
             ActiveSeatScope scope(s);
             G_InterLevelWarp_6x21 m;
             m.init();
-            m.header.client_id = p->get_entity_id();
+            m.entity_id = p->get_entity_id();
             m.floor = dest_floor;
             m.send();
         }
@@ -2497,13 +2498,13 @@ void online_split_send_visibility_all(int visible) {
         if (visible) {
             G_SetPlayerVisible_6x23 cmd;
             cmd.init();
-            cmd.header.client_id = p->get_entity_id();
+            cmd.entity_id = p->get_entity_id();
             cmd.send();
 
             // Send arrival 6x20 position & floor so server (item pickup checks) and remote clients stay synced.
             G_SetPosition_6x20 pos;
             pos.init();
-            pos.header.client_id = p->get_entity_id();
+            pos.entity_id = p->get_entity_id();
             pos.floor = p->get_floor();
             VecCopy(&pos.pos, &p->position);
             pos.angle_y = p->rotation.y;
@@ -2511,7 +2512,7 @@ void online_split_send_visibility_all(int visible) {
         } else {
             G_SetPlayerInvisible_6x22 cmd;
             cmd.init();
-            cmd.header.client_id = p->get_entity_id();
+            cmd.entity_id = p->get_entity_id();
             cmd.send();
         }
     }
@@ -2533,7 +2534,7 @@ void online_split_respond_6x1F_all(u16 requester_client_id) {
         ActiveSeatScope scope(s);
         G_SetPosition_6x20 position;
         position.init();
-        position.header.client_id = local->get_entity_id();
+        position.entity_id = local->get_entity_id();
         position.floor = local->get_floor();
         VecCopy(&position.pos, &local->position);
         position.angle_y = local->rotation.y;
@@ -2541,7 +2542,7 @@ void online_split_respond_6x1F_all(u16 requester_client_id) {
         if (TFontSmallLobby::is_current_area_lobby()) {
             G_SetAnimationState_6xAE anim;
             anim.init();
-            anim.header.client_id = local->get_entity_id();
+            anim.entity_id = local->get_entity_id();
             anim.player_flags = local->get_state_flags();
             anim.animation_number = local->get_requested_action();
             anim.animation_timer = local->get_frame();
