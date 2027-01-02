@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Immutable sonarlib lockfile (present ONLY on release tags v*; never on staging/master).
+SONARLIB_GIT_REPOSITORY=https://github.com/team-osp/sonarlib.git
+SONARLIB_COMMIT=a0ae36c25802f8844bd6a4685ce95db6ca14e487
+SONARLIB_TAG=v0.5.0
