@@ -6,6 +6,11 @@
 // compiler rules), and size_t and NULL from the host.
 #include <sonar/legacy/types.h>
 
+// Every C++ file of the game saw math.h before its first constant: see sqrtf there.
+#ifdef __cplusplus
+#include <math.h>
+#endif
+
 #include <stddef.h>
 
 // An integer that holds an address, a pointer's width on the host.

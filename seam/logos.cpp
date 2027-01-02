@@ -29,9 +29,9 @@ uint32_t pressed_in;
 // (TTitleMenu::update_title_prompt, handle_cursor_input), or the keyboard's confirm key, as the title reads it.
 bool start_or_a_pressed() {
     for (int i = 0; i < 4; i++)
-        if (test_pressed_buttons_packed(&controller_physical_port_bank.controllers[i], 8 | 4) != 0)
+        if (test_pressed_buttons_with_cstick(&controller_physical_port_bank.controllers[i], 8 | 4) != 0)
             return true;
-    return test_controller_flag_4c_color(&controller_input_state.keyboard, 4) != 0;
+    return test_pressed_buttons_with_sticks(&controller_input_state.keyboard, 4) != 0;
 }
 
 } // namespace

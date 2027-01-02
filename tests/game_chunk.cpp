@@ -1089,7 +1089,7 @@ std::array<P, 4> console_shape_corners(const ShapeMotion& shape, size_t i, float
     u32 written[sizeof list / sizeof *list] = {};
     u32* const saved = shape_vertex_buffer;
     set_shape_vertex_buffer(written);
-    void* out = nullptr;
+    u32* out = nullptr;
     interpolate_shape_vertices(const_cast<NJS_MKEY_P*>(shape.keys[i].data()), static_cast<u32>(shape.keys[i].size()),
                                nullptr, 0, frame, list, &out);
     set_shape_vertex_buffer(saved);
@@ -1680,12 +1680,12 @@ int preburst_check_chunk_material_writes() {
                                    {1.0f, 300.0f, -1.0f, 127.9f},
                                    {0.0f, 3e9f, -3e9f, __builtin_nanf("")},
                                    {0.0f, -129.5f, 256.0f, 255.99f}};
-        u8* const table_was[9] = {
-            epsilon_guard_part_color_table[0], epsilon_guard_part_color_table[1], epsilon_guard_part_color_table[2],
-            epsilon_guard_part_color_table[3], epsilon_guard_part_color_table[4], epsilon_guard_part_color_table[5],
-            epsilon_guard_part_color_table[6], epsilon_guard_part_color_table[7], epsilon_guard_part_color_table[8]};
-        for (u8*& part : epsilon_guard_part_color_table)
-            part = reinterpret_cast<u8*>(hosts[0].data());
+        ChunkMaterial* const table_was[9] = {
+            epsilon_guard_part_materials[0], epsilon_guard_part_materials[1], epsilon_guard_part_materials[2],
+            epsilon_guard_part_materials[3], epsilon_guard_part_materials[4], epsilon_guard_part_materials[5],
+            epsilon_guard_part_materials[6], epsilon_guard_part_materials[7], epsilon_guard_part_materials[8]};
+        for (ChunkMaterial*& part : epsilon_guard_part_materials)
+            part = reinterpret_cast<ChunkMaterial*>(hosts[0].data());
         Raw<TObjEneEpsilonBody> epsilon;
         bool differs = false;
         for (const NJS_ARGB& color : colors) {
@@ -1697,7 +1697,7 @@ int preburst_check_chunk_material_writes() {
                 differs = !same_capture(capture_of(tree), capture_of(plain), true);
         }
         for (int i = 0; i < 9; ++i)
-            epsilon_guard_part_color_table[i] = table_was[i];
+            epsilon_guard_part_materials[i] = table_was[i];
 
         s32* const gee_was = gee_node4_diffuse;
         gee_node4_diffuse = reinterpret_cast<s32*>(hosts[0].data() + 2);
@@ -1711,8 +1711,8 @@ int preburst_check_chunk_material_writes() {
         gee_node4_diffuse = gee_was;
 
         Raw<TBoss2Joint> joint;
-        joint->body_material = reinterpret_cast<TBoss2JointMaterial*>(hosts[0].data() + 2);
-        joint->rim_material = reinterpret_cast<TBoss2JointMaterial*>(hosts[1].data() + 2);
+        joint->body_material = reinterpret_cast<u16*>(hosts[0].data() + 2);
+        joint->rim_material = reinterpret_cast<ChunkColor*>(hosts[1].data() + 2);
         const std::pair<bool, uint32_t> flashes[] = {
             {true, 0x7F123456u}, {false, 0xFFABCDEFu}, {true, 0x00000000u}, {false, 0x80FF00FFu}};
         for (const auto& [broken, color] : flashes) {
@@ -2214,8 +2214,8 @@ CodeVertices code_vertices_b = {{0x29u | (1u + 4u * 6u) << 16, 4u << 16},
                                 {{0, 0, 1, 0, 1, 0}, {1, 0, 1, 0, 1, 0}, {0, 1, 1, 0, 1, 0}, {1, 1, 1, 0, 1, 0}},
                                 0xFFu};
 int16_t code_strips[] = {0x40 | 0x01 << 8, 1 + 1 + 4, 1, 4, 0, 1, 2, 3, 0x00FF, 0};
-NJS_CNK_MODEL code_model_a = {&code_vertices_a, code_strips, {0.0f, 0.0f, 0.0f}, 0.0f};
-NJS_CNK_MODEL code_model_b = {&code_vertices_b, code_strips, {0.0f, 0.0f, 0.0f}, 0.0f};
+NJS_CNK_MODEL code_model_a = {reinterpret_cast<u32*>(&code_vertices_a), code_strips, {0.0f, 0.0f, 0.0f}, 0.0f};
+NJS_CNK_MODEL code_model_b = {reinterpret_cast<u32*>(&code_vertices_b), code_strips, {0.0f, 0.0f, 0.0f}, 0.0f};
 NJS_OBJECT code_child = {0x16,    &code_model_b, {0.0f, 0.0f, 3.0f}, {0, 0, 0}, {1.0f, 1.0f, 1.0f}, nullptr,
                          nullptr, 1.0f};
 NJS_OBJECT code_root = {0x7,     &code_model_a, {0.0f, 0.0f, 0.0f}, {0, 0, 0}, {1.0f, 1.0f, 1.0f}, &code_child,

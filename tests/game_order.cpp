@@ -43,7 +43,7 @@ f32 three_registers(s32 a) {
 
 void scores(s32 a) {
     struct Opcode {
-        void (*run)(s32);
+        void (*run)(u8);
         f32* score;
     };
     const Opcode opcodes[] = {
@@ -60,7 +60,7 @@ void scores(s32 a) {
     for (const Opcode& opcode : opcodes) {
         f32 want = three_registers(a);
         *opcode.score = 0.0f;
-        opcode.run(a);
+        opcode.run(static_cast<u8>(a));
         CHECK(*opcode.score == want);
     }
 }

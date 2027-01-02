@@ -1,0 +1,22 @@
+// sonar-override: psov3 .text:0x801E45D0 change
+// Online split-screen: force TCP relay path through send_subcommand when online split-screen is active.
+#include "online_split.h"
+
+void broadcast_subcommand(game_subcommand *subcommand) {
+    TObject *client;
+
+    if ((s32)TLobby::udp_disabled == 1 || online_split_is_active()) {
+        send_subcommand(subcommand);
+        return;
+    }
+    if (game_protocol_instance != NULL) {
+        client = game_protocol_instance->m_down;
+        while (client != NULL) {
+            ((TPacket *)client)->append_command_to_batch_buffer(subcommand);
+            client = client->m_next;
+        }
+    }
+    dispatching_own_subcommand = 1;
+    dispatch_6x_subcommand(subcommand);
+    dispatching_own_subcommand = 0;
+}

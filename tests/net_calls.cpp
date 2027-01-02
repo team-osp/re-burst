@@ -268,7 +268,7 @@ int main() {
             tcp();
             udp();
         }
-        cleanup();
+        NetworkDisconnect();
         CHECK((connect_pending_flags & 8) == 0);
     }
 

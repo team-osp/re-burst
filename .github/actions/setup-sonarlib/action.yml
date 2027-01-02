@@ -12,6 +12,10 @@ inputs:
   sha:
     description: 'Exact 40-char sonarlib commit SHA'
     required: true
+  source:
+    description: 'How the sonarlib ref was resolved (for logs)'
+    required: false
+    default: ''
   token:
     description: 'Optional auth token if sonarlib is private'
     required: false
@@ -37,6 +41,7 @@ runs:
         SONARLIB_REPO: ${{ inputs.repo }}
         SONARLIB_REF: ${{ inputs.ref }}
         SONARLIB_SHA: ${{ inputs.sha }}
+        SONARLIB_SOURCE: ${{ inputs.source }}
         SONARLIB_DEST: ${{ inputs.dest }}
       run: |
         set -euo pipefail
@@ -60,3 +65,5 @@ runs:
           --token-env SONARLIB_TOKEN)"
         echo "dir=${SONAR_PATH}" >> "$GITHUB_OUTPUT"
         echo "SONARLIB_DIR=${SONAR_PATH}" >> "$GITHUB_ENV"
+        SRC_NOTE="${SONARLIB_SOURCE:+, ${SONARLIB_SOURCE}}"
+        echo "::notice title=sonarlib::${SONARLIB_REPO} @ ${SONARLIB_SHA:0:12} (${SONARLIB_REF}${SRC_NOTE})"

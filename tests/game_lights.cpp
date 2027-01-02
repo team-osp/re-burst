@@ -1,5 +1,5 @@
 // The lights and the fog the draws on the kits take (seam/lights.c, step 17f) on the null sink, through the game's own
-// light and fog functions: TSceneDirectionalLight::render, the scene's light, with its own spot and distance
+// light and fog functions: TLightBasic::render, the scene's light, with its own spot and distance
 // attenuation, load_gx_light_slot, apply_scene_fog with the scene's fog setters, and TFogCtrl::apply_fog_entry. The
 // lights a draw takes are read back from the present's resolved frame. The lights' seam keeps the values the SDK
 // computes, worked by hand, with its changes counted, and the channels' colors, and the fog's seam the fog's registers;
@@ -10,7 +10,7 @@
 // light_object_owners, light_spot_attn_kept, light_kept, light_counted, channel_colors, light_sdk, fog_from_scene,
 // fog_kept and fog_sdk (preburst_*).
 #include "types.h"
-#include "pso/object/TSceneDirectionalLight.h"
+#include "pso/object/TLightBasic.h"
 #include "pso/object/ambient/TObjLight_SceneLights.h"
 #include "pso/render/TFogCtrl.h"
 #include "pso/system/scene/OfflineGameScene.h"
@@ -144,7 +144,7 @@ const sl_light_desc* light_of(const sl_resolved_frame& r, sl_light light, sl_mat
 
 } // namespace
 
-// The scene's light, which TSceneDirectionalLight::render turns to the camera's view and loads into slot 0, sits in the
+// The scene's light, which TLightBasic::render turns to the camera's view and loads into slot 0, sits in the
 // world where the game put it, far out against the light's direction from the eye, and along the direction GX stores,
 // so core, which takes both through the draw's view, lights as GX lights in the game's eye space. A point light the
 // game places in eye space (the position of a world point through the view) comes back at its world point. A light
@@ -158,7 +158,7 @@ int preburst_check_light_world_space() {
     const float unit[3] = {0.6f, -0.8f, 0.0f};
     look(20.0f, 10.0f, 50.0f);
     scene_light(direction, 1.0f, 0.5f, 0.25f);
-    TSceneDirectionalLight light(nullptr);
+    TLightBasic light(nullptr);
     light.render();
 
     // Slot 1: a point light at a world point, in eye space through the camera, as the game's point lights place theirs.
@@ -287,7 +287,7 @@ int preburst_check_light_object_owners() {
     return finish("light_object_owners");
 }
 
-// The scene's light keeps the spot and distance attenuation of TSceneDirectionalLight::render's own, a cutoff of 180
+// The scene's light keeps the spot and distance attenuation of TLightBasic::render's own, a cutoff of 180
 // degrees and no attenuation, over the values slot 0 was loaded with before; and a light set up as the SDK's functions
 // set one up reaches the frame with the SDK's coefficients.
 int preburst_check_light_spot_attn_kept() {
@@ -296,7 +296,7 @@ int preburst_check_light_spot_attn_kept() {
     light_position_distance = 100000000.0f;
     look(0.0f, 10.0f, 50.0f);
     scene_light({0.0f, -1.0f, 0.0f}, 1.0f, 1.0f, 1.0f);
-    TSceneDirectionalLight light(nullptr);
+    TLightBasic light(nullptr);
 
     // Slot 0 first with a spot and a distance attenuation of its own.
     preburst_light_spot(&gx_light_objects[0], 30.0f, GX_SP_COS);

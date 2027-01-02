@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The cipher of the game's encrypted files, and PRS through sonarlib's formats/prs. The generator is
-// SubtractiveRng's (pso/system/SubtractiveRng.cpp), and the cipher its xor_buffer as the port overrides it
-// (override/SubtractiveRng_xor_buffer.cpp), so the importer reads and writes the bytes the port's game reads; the
-// cipher test (tests/import_test.cpp, preburst_import_cipher) checks both against the game's own unit.
+// SubtractiveRng's (pso/system/SubtractiveRng.cpp), which reads and writes its words big-endian, as
+// QuestDownloadFile (pso/system/MallocLoadFilePrc.cpp) reads the 8-byte header big-endian; the cipher test
+// (tests/import_test.cpp, preburst_import_cipher) checks both against the game's own unit.
 #include "preburst_import.hpp"
 
 #include <sonar/endian.h>
@@ -119,8 +119,8 @@ bool encipher(const uint8_t* plain, size_t size, uint32_t seed, Bytes& out, std:
     stream.resize((stream.size() + 3) & ~size_t{3}, 0);
     xor_words(stream.data(), stream.size(), seed);
     out.assign(cipher_header_size, 0);
-    store32(out.data(), static_cast<uint32_t>(size), Order::host);
-    store32(out.data() + 4, seed, Order::host);
+    store32(out.data(), static_cast<uint32_t>(size), Order::console);
+    store32(out.data() + 4, seed, Order::console);
     out.insert(out.end(), stream.begin(), stream.end());
     return true;
 }

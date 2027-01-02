@@ -443,6 +443,21 @@ int main() {
     CHECK(std::strcmp(list[2].name, "Qw") == 0);
     CHECK(std::strcmp(list[2].host, "127.0.0.1") == 0);
     CHECK(list[2].port == 9400);
+
+    // 7b. Auto Disconnect option in the Online Play menu defaults to Off (4 -> 0s) and cycles cleanly through
+    //     15m -> 30m -> 45m -> 60m -> Off, staying synchronized with port.online.auto_disconnect.
+    CHECK(preburst_online_get_auto_disconnect() == 4);
+    CHECK(preburst_online_auto_disconnect_seconds() == 0);
+    // Navigate to the last stop in VIEW_LIST (btn-auto-disconnect) and cycle through all 5 choices.
+    for (int i = 0; i < 12; ++i)
+        key(SL_INPUT_KEY_DOWN);
+    const int32_t cycle_expected[5] = {0, 1, 2, 3, 4};
+    const int32_t cycle_seconds[5] = {900, 1800, 2700, 3600, 0};
+    for (int step = 0; step < 5; ++step) {
+        key(SL_INPUT_KEY_RETURN);
+        CHECK(preburst_online_get_auto_disconnect() == cycle_expected[step]);
+        CHECK(preburst_online_auto_disconnect_seconds() == cycle_seconds[step]);
+    }
     pad(SL_INPUT_GAMEPAD_EAST);
     CHECK(sl_ui_is_visible() == 0);
 

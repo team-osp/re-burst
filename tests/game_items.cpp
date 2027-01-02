@@ -38,7 +38,6 @@
 #include "pso/item/armor/TItemProArmor.h"
 #include "pso/item/armor/TItemProUnit.h"
 #include "pso/item/drop/TItemDrop.h"
-#include "pso/item/item_param.h"
 #include "pso/item/item_pmt.h"
 #include "pso/item/mag/TItemMag.h"
 #include "pso/item/mag/TItemMagSub.h"

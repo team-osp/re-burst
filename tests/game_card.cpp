@@ -16,6 +16,7 @@
 #include <dolphin/os.h>
 #include <dolphin/card.h>
 
+#include "preburst_seam.h"
 #include "preburst_seam_internal.h"
 
 #include <sonar/endian.h>
@@ -183,6 +184,9 @@ void codec_roundtrip(sl_save_store store) {
     CHECK(sl_memcard_store_create(store, card_name, &fmt, SL_MEMCARD_STORE_REPLACE) == SL_MEMCARD_READY);
 
     SystemSaveData sys{};
+    const uint64_t card_serial = sl_load_be64(fmt.serial) ^ sl_load_be64(fmt.serial + 8) ^
+                                 sl_load_be64(fmt.serial + 16) ^ sl_load_be64(fmt.serial + 24);
+    sl_store_be64(sys.serial_number, card_serial);
     sys.serial_seed = serial_seed;
     sys.checksum = 0;
     sys.checksum = calc_crc32_bitwise(reinterpret_cast<u8*>(&sys), sizeof(SystemSaveData));
@@ -319,6 +323,266 @@ void codec_roundtrip(sl_save_store store) {
     preburst_card_codec_unregister();
 }
 
+void gamecube_be_views_and_reload() {
+    sl_save_store_desc sdesc{};
+    sdesc.flags = SL_SAVE_STORE_MEMORY;
+    sdesc.backups = 4;
+    sl_save_store vstore{};
+    CHECK(sl_save_store_open(&sdesc, &vstore) == SL_OK);
+    preburst_card_views_set_store(vstore.id);
+
+    const sl_memcard_view* views = nullptr;
+    uint32_t view_count = 0;
+    preburst_card_views(&views, &view_count);
+    CHECK(views != nullptr && view_count == 3u);
+
+    sl_memcard_shutdown();
+    sl_memcard_desc mdesc{};
+    mdesc.store = vstore;
+    std::memcpy(mdesc.game_code, "GPOE", 4);
+    std::memcpy(mdesc.maker_code, "8P", 2);
+    mdesc.views = views;
+    mdesc.view_count = view_count;
+    CHECK(sl_memcard_init(&mdesc) == SL_OK);
+
+    clock_ns.store(100ULL * 1000000000ULL);
+    sl_memcard_card_desc cdesc{};
+    cdesc.name = "gc-be-card";
+    CHECK(sl_memcard_insert(0, &cdesc) == SL_OK);
+    int detached = 0;
+    auto on_detach_cb = [](void* u, uint32_t, sl_memcard_result r) {
+        if (r == SL_MEMCARD_NO_CARD)
+            ++(*static_cast<int*>(u));
+    };
+    CHECK(sl_memcard_mount(0, on_detach_cb, &detached, nullptr, nullptr) == SL_MEMCARD_READY);
+
+    // 1. Write PSO_SYSTEM, PSO_CHARACTER (with items, bank, guild card, shortcuts, challenge), and PSO_GUILDCARD in
+    // host layout through sl_memcard_write, and prove the store holds genuine big-endian GameCube bytes.
+    const s32 seed = 0x1A2B3C4D;
+    SystemSaveData sys{};
+    sys.music_stream_gain = -45;
+    sys.clock_offset_frames = 3600;
+    sys.udp_option = 1;
+    sys.surround_sound = 2;
+    sys.serial_seed = seed;
+    sys.checksum = 0;
+    sys.checksum = calc_crc32_bitwise(reinterpret_cast<u8*>(&sys), sizeof(SystemSaveData));
+    const std::vector<uint8_t> sys_gci = make_gci("PSO_SYSTEM", &sys, sizeof(SystemSaveData));
+    const uint32_t sys_len = static_cast<uint32_t>(sys_gci.size() - SL_CARD_GCI_HEADER_SIZE);
+    sl_memcard_file f_sys{};
+    CHECK(sl_memcard_create(0, "PSO_SYSTEM", sys_len, &f_sys, nullptr, nullptr) == SL_MEMCARD_READY);
+    CHECK(sl_memcard_write(&f_sys, sys_gci.data() + SL_CARD_GCI_HEADER_SIZE, sys_len, 0, nullptr, nullptr) ==
+          SL_MEMCARD_READY);
+
+    auto* ch_v1 = checked_file();
+    ch_v1->save_count = 11;
+    ch_v1->music_flags[0] = 0x11223344u;
+    ch_v1->slots[0].chardata.m_stats.level = 19; // Lv 20
+    ch_v1->slots[0].chardata.m_stats.meseta = 123456;
+    ch_v1->slots[0].chardata.m_stats.atp = 420;
+    std::strncpy(ch_v1->slots[0].chardata.m_disp_part2.name, "\tECubeHero",
+                 sizeof ch_v1->slots[0].chardata.m_disp_part2.name - 1);
+    ch_v1->slots[0].chardata.m_disp_part2.char_class = 3; // RAmar
+    ch_v1->slots[0].chardata.m_disp_part2.section_id = 5; // Pinkal
+    ch_v1->slots[0].chardata.m_num_items = 1;
+    ch_v1->slots[0].chardata.m_items[0].m_flags = 0x00000009u;
+    ch_v1->slots[0].chardata.m_items[0].m_data.id = 0x00010203u;
+    ch_v1->slots[0].chardata.m_items[0].m_data.data2.data_u32 = 0x78C8030Au;
+    ch_v1->slots[0].record.creation_seconds = 7777;
+    ch_v1->slots[0].record.magic = 0xA205B064u;
+    ch_v1->slots[0].record.bank_item_count = 1;
+    ch_v1->slots[0].record.bank_meseta = 50000;
+    ch_v1->slots[0].record.bank_items[0].item.id = 0x00ABCDEFu;
+    ch_v1->slots[0].record.bank_items[0].amount = 5;
+    ch_v1->slots[0].record.bank_items[0].used = 1;
+    GuildCardEntry own_gc{};
+    own_gc.tag.m_tag2 = 0x1234u;
+    own_gc.tag.m_guildcard_number = 42009999u;
+    own_gc.flags = 1;
+    ch_v1->slots[0].record.guild_card.card = own_gc;
+    ch_v1->slots[0].record.chat_shortcuts[0].value = CHAT_SHORTCUT_KIND_TEXT;
+    std::strncpy(ch_v1->slots[0].record.chat_shortcuts[0].body.text, "Hello GC!", 79);
+    ch_v1->slots[0].record.chat_shortcuts[1].value = CHAT_SHORTCUT_KIND_WORD_SELECT;
+    ch_v1->slots[0].record.chat_shortcuts[1].body.message.count = 2;
+    ch_v1->slots[0].record.chat_shortcuts[1].body.message.type = WORD_SELECT_MESSAGE_PHRASE;
+    ch_v1->slots[0].record.chat_shortcuts[1].body.message.ids[0] = 0x0123;
+    ch_v1->slots[0].record.chat_shortcuts[1].body.message.numeric_parameter = 999;
+    ch_v1->slots[0].record.chat_shortcuts[2].value = CHAT_SHORTCUT_KIND_SYMBOL_CHAT;
+    ch_v1->slots[0].record.chat_shortcuts[2].body.symbol_chat_preset = 4;
+
+    auto* ch_v1_enc = new CharacterFile;
+    std::memcpy(static_cast<void*>(ch_v1_enc), ch_v1, sizeof(CharacterFile));
+    chr_select_serial_seeds[0] = seed;
+    chr_select_serial_seeds[1] = seed;
+    chr_select_rng_state.set_seed(0x0F1E2D3C);
+    TAdSinglePlyChrSelectGC::encrypt_save_data(ch_v1_enc);
+    const std::vector<uint8_t> char_gci_v1 = make_gci("PSO_CHARACTER", ch_v1_enc, sizeof(CharacterFile));
+    const uint32_t char_len = static_cast<uint32_t>(char_gci_v1.size() - SL_CARD_GCI_HEADER_SIZE);
+    sl_memcard_file f_char{};
+    CHECK(sl_memcard_create(0, "PSO_CHARACTER", char_len, &f_char, nullptr, nullptr) == SL_MEMCARD_READY);
+    CHECK(sl_memcard_write(&f_char, char_gci_v1.data() + SL_CARD_GCI_HEADER_SIZE, char_len, 0, nullptr, nullptr) ==
+          SL_MEMCARD_READY);
+    delete ch_v1_enc;
+
+    auto* gc_data = new GuildCardSaveData;
+    std::memset(reinterpret_cast<u8*>(gc_data), 0, sizeof(GuildCardSaveData));
+    gc_data->list.entries[0].tag.m_tag2 = 0x4321u;
+    gc_data->list.entries[0].tag.m_guildcard_number = 98765432u;
+    gc_data->timestamp_seconds = 555666;
+    encrypt_guild_card_payload(gc_data, nullptr);
+    const std::vector<uint8_t> guild_gci = make_gci("PSO_GUILDCARD", gc_data, sizeof(GuildCardSaveData));
+    const uint32_t guild_len = static_cast<uint32_t>(guild_gci.size() - SL_CARD_GCI_HEADER_SIZE);
+    sl_memcard_file f_guild{};
+    CHECK(sl_memcard_create(0, "PSO_GUILDCARD", guild_len, &f_guild, nullptr, nullptr) == SL_MEMCARD_READY);
+    CHECK(sl_memcard_write(&f_guild, guild_gci.data() + SL_CARD_GCI_HEADER_SIZE, guild_len, 0, nullptr, nullptr) ==
+          SL_MEMCARD_READY);
+    delete gc_data;
+
+    // Verify stored bytes in SaveStore are genuine BIG-ENDIAN GameCube format!
+    struct RawCard {
+        std::vector<uint8_t> sys_blocks, char_blocks, guild_blocks;
+    } stored;
+    CHECK(sl_memcard_store_files(
+              vstore, "gc-be-card",
+              [](void* u, uint32_t, const sl_card_dir_entry* e, const void* gci, size_t sz) -> int {
+                  auto* r = static_cast<RawCard*>(u);
+                  const auto* p = static_cast<const uint8_t*>(gci) + SL_CARD_GCI_HEADER_SIZE;
+                  const size_t n = sz - SL_CARD_GCI_HEADER_SIZE;
+                  if (std::strncmp(reinterpret_cast<const char*>(e->file_name), "PSO_SYSTEM", 32) == 0)
+                      r->sys_blocks.assign(p, p + n);
+                  else if (std::strncmp(reinterpret_cast<const char*>(e->file_name), "PSO_CHARACTER", 32) == 0)
+                      r->char_blocks.assign(p, p + n);
+                  else if (std::strncmp(reinterpret_cast<const char*>(e->file_name), "PSO_GUILDCARD", 32) == 0)
+                      r->guild_blocks.assign(p, p + n);
+                  return 0;
+              },
+              &stored) == SL_MEMCARD_READY);
+    CHECK(stored.sys_blocks.size() >= sizeof(CardSaveHeader) + sizeof(SystemSaveData));
+    CHECK(stored.char_blocks.size() >= sizeof(CardSaveHeader) + sizeof(CharacterFile));
+    CHECK(stored.guild_blocks.size() >= sizeof(CardSaveHeader) + sizeof(GuildCardSaveData));
+    if (stored.sys_blocks.size() >= sizeof(CardSaveHeader) + sizeof(SystemSaveData)) {
+        CHECK(sl_load_be32(stored.sys_blocks.data() + offsetof(CardSaveHeader, size)) == sizeof(SystemSaveData));
+        CHECK(static_cast<int32_t>(sl_load_be32(stored.sys_blocks.data() + sizeof(CardSaveHeader) +
+                                                offsetof(SystemSaveData, serial_seed))) == seed);
+        CHECK(static_cast<int32_t>(sl_load_be32(stored.sys_blocks.data() + sizeof(CardSaveHeader) +
+                                                offsetof(SystemSaveData, clock_offset_frames))) == 3600);
+    }
+    if (stored.char_blocks.size() >= sizeof(CardSaveHeader) + sizeof(CharacterFile)) {
+        CHECK(sl_load_be32(stored.char_blocks.data() + offsetof(CardSaveHeader, size)) == sizeof(CharacterFile));
+    }
+    if (stored.guild_blocks.size() >= sizeof(CardSaveHeader) + sizeof(GuildCardSaveData)) {
+        CHECK(sl_load_be32(stored.guild_blocks.data() + offsetof(CardSaveHeader, size)) == sizeof(GuildCardSaveData));
+    }
+
+    // 2. Write v2 of PSO_CHARACTER after 10s so v1 rotates into backup #1, then restore backup #1 & reload card!
+    clock_ns.store(120ULL * 1000000000ULL);
+    auto* ch_v2 = new CharacterFile;
+    std::memcpy(static_cast<void*>(ch_v2), ch_v1, sizeof(CharacterFile));
+    ch_v2->save_count = 12;
+    ch_v2->slots[0].chardata.m_stats.level = 79; // Lv 80
+    ch_v2->slots[0].chardata.m_stats.meseta = 999999;
+    TAdSinglePlyChrSelectGC::encrypt_save_data(ch_v2);
+    const std::vector<uint8_t> char_gci_v2 = make_gci("PSO_CHARACTER", ch_v2, sizeof(CharacterFile));
+    CHECK(sl_memcard_write(&f_char, char_gci_v2.data() + SL_CARD_GCI_HEADER_SIZE, char_len, 0, nullptr, nullptr) ==
+          SL_MEMCARD_READY);
+    delete ch_v2;
+
+    // Export the v2 card as a GameCube .raw image and re-import as a brand new card ("gc-reimport") to test clean
+    // .raw export/import round-trip!
+    size_t raw_sz = 0;
+    CHECK(sl_memcard_store_export_image(vstore, "gc-be-card", nullptr, 0, &raw_sz) == SL_MEMCARD_READY && raw_sz > 0);
+    std::vector<uint8_t> raw_img(raw_sz);
+    CHECK(sl_memcard_store_export_image(vstore, "gc-be-card", raw_img.data(), raw_img.size(), &raw_sz) ==
+          SL_MEMCARD_READY);
+    CHECK(sl_memcard_store_import_image(vstore, "gc-reimport", raw_img.data(), raw_img.size(),
+                                        SL_MEMCARD_STORE_REPLACE) == SL_MEMCARD_READY);
+
+    // Restore backup #1 of gc-be-card's PSO_CHARACTER (f001) and reload the live mounted card!
+    CHECK(sl_save_restore_backup(vstore, "gc-be-card-f001", 1) == SL_OK);
+    CHECK(sl_memcard_reload_card(vstore, "gc-be-card") == SL_OK);
+    (void)sl_os_irq_dispatch();
+    CHECK(detached == 1);
+    CHECK(sl_memcard_mount(0, on_detach_cb, &detached, nullptr, nullptr) == SL_MEMCARD_READY);
+
+    // Read PSO_CHARACTER back through CARDRead -> must decode to v1 (Lv 20, meseta 123456, all nested fields intact!).
+    sl_memcard_file f_reopen{};
+    CHECK(sl_memcard_open(0, "PSO_CHARACTER", &f_reopen) == SL_MEMCARD_READY);
+    std::vector<uint8_t> read_char(f_reopen.length, 0);
+    CHECK(sl_memcard_read(&f_reopen, read_char.data(), f_reopen.length, 0, nullptr, nullptr) == SL_MEMCARD_READY);
+    CardSaveDescriptor desc_chk{};
+    CHECK(verify_card_save_header(&desc_chk, read_char.data()) == 0);
+    auto* got_ch = new CharacterFile;
+    std::memcpy(static_cast<void*>(got_ch), desc_chk.data, sizeof(CharacterFile));
+    chr_select_serial_seeds[0] = seed;
+    chr_select_serial_seeds[1] = seed;
+    TAdSinglePlyChrSelectGC::decrypt_char_data(got_ch);
+    CHECK(TAdSinglePlyChrSelectGC::init_and_register(got_ch) == 1);
+    CHECK(got_ch->save_count == 11u);
+    CHECK(got_ch->music_flags[0] == 0x11223344u);
+    CHECK(got_ch->slots[0].chardata.m_stats.level == 19);
+    CHECK(got_ch->slots[0].chardata.m_stats.meseta == 123456);
+    CHECK(got_ch->slots[0].chardata.m_stats.atp == 420);
+    CHECK(got_ch->slots[0].chardata.m_items[0].m_flags == 0x00000009u);
+    CHECK(got_ch->slots[0].chardata.m_items[0].m_data.id == 0x00010203u);
+    CHECK(got_ch->slots[0].chardata.m_items[0].m_data.data2.data_u32 == 0x78C8030Au);
+    CHECK(got_ch->slots[0].record.bank_meseta == 50000);
+    CHECK(got_ch->slots[0].record.bank_items[0].item.id == 0x00ABCDEFu);
+    CHECK(got_ch->slots[0].record.bank_items[0].amount == 5);
+    const GuildCardEntry& got_own_gc = got_ch->slots[0].record.guild_card.card;
+    CHECK(got_own_gc.tag.m_tag2 == 0x1234u && got_own_gc.tag.m_guildcard_number == 42009999u);
+    CHECK(std::strcmp(got_ch->slots[0].record.chat_shortcuts[0].body.text, "Hello GC!") == 0);
+    CHECK(got_ch->slots[0].record.chat_shortcuts[1].body.message.ids[0] == 0x0123);
+    CHECK(got_ch->slots[0].record.chat_shortcuts[1].body.message.numeric_parameter == 999);
+    CHECK(got_ch->slots[0].record.chat_shortcuts[2].body.symbol_chat_preset == 4);
+    delete got_ch;
+
+    // Read PSO_GUILDCARD back through sl_memcard_read and verify host fields!
+    sl_memcard_file f_greopen{};
+    CHECK(sl_memcard_open(0, "PSO_GUILDCARD", &f_greopen) == SL_MEMCARD_READY);
+    std::vector<uint8_t> read_guild(f_greopen.length, 0);
+    CHECK(sl_memcard_read(&f_greopen, read_guild.data(), f_greopen.length, 0, nullptr, nullptr) == SL_MEMCARD_READY);
+    CHECK(verify_card_save_header(&desc_chk, read_guild.data()) == 0);
+    auto* got_guild = new GuildCardSaveData;
+    std::memcpy(reinterpret_cast<u8*>(got_guild), desc_chk.data, sizeof(GuildCardSaveData));
+    decrypt_guild_card_payload(got_guild);
+    CHECK(got_guild->timestamp_seconds == 555666);
+    CHECK(got_guild->list.entries[0].tag.m_tag2 == 0x4321u);
+    CHECK(got_guild->list.entries[0].tag.m_guildcard_number == 98765432u);
+    delete got_guild;
+
+    // 3. Legacy little-endian card auto-migration: seed a raw LE card directly in store, run migration, confirm BE!
+    sl_card_format_desc lfmt{};
+    lfmt.size_mbits = 16;
+    sl_memcard_store_new_serial("legacy-pc", 500, lfmt.serial);
+    CHECK(sl_memcard_store_create(vstore, "legacy-pc", &lfmt, SL_MEMCARD_STORE_REPLACE) == SL_MEMCARD_READY);
+    CHECK(sl_memcard_store_add_gci(vstore, "legacy-pc", sys_gci.data(), sys_gci.size(), SL_MEMCARD_STORE_REPLACE,
+                                   nullptr) == SL_MEMCARD_READY);
+    CHECK(sl_memcard_store_add_gci(vstore, "legacy-pc", char_gci_v1.data(), char_gci_v1.size(),
+                                   SL_MEMCARD_STORE_REPLACE, nullptr) == SL_MEMCARD_READY);
+    preburst_card_migrate_legacy_store(vstore.id);
+    RawCard migrated{};
+    CHECK(sl_memcard_store_files(
+              vstore, "legacy-pc",
+              [](void* u, uint32_t, const sl_card_dir_entry* e, const void* gci, size_t sz) -> int {
+                  auto* r = static_cast<RawCard*>(u);
+                  const auto* p = static_cast<const uint8_t*>(gci) + SL_CARD_GCI_HEADER_SIZE;
+                  const size_t n = sz - SL_CARD_GCI_HEADER_SIZE;
+                  if (std::strncmp(reinterpret_cast<const char*>(e->file_name), "PSO_SYSTEM", 32) == 0)
+                      r->sys_blocks.assign(p, p + n);
+                  else if (std::strncmp(reinterpret_cast<const char*>(e->file_name), "PSO_CHARACTER", 32) == 0)
+                      r->char_blocks.assign(p, p + n);
+                  return 0;
+              },
+              &migrated) == SL_MEMCARD_READY);
+    CHECK(sl_load_be32(migrated.sys_blocks.data() + offsetof(CardSaveHeader, size)) == sizeof(SystemSaveData));
+    CHECK(sl_load_be32(migrated.char_blocks.data() + offsetof(CardSaveHeader, size)) == sizeof(CharacterFile));
+
+    delete ch_v1;
+    sl_memcard_shutdown();
+    preburst_card_views_set_store(0);
+    sl_save_store_close(vstore);
+}
+
 } // namespace
 
 int preburst_check_card_serial() {
@@ -366,6 +630,7 @@ int preburst_check_card_serial() {
         if (failures == 0) {
             serials();
             codec_roundtrip(store);
+            gamecube_be_views_and_reload();
         }
     }
     sl_dolphin_sdk_shutdown();
@@ -391,6 +656,9 @@ void write_pso_card(sl_save_store store, const char* card_name, s32 serial_seed,
     CHECK(sl_memcard_store_create(store, card_name, &fmt, SL_MEMCARD_STORE_REPLACE) == SL_MEMCARD_READY);
 
     SystemSaveData sys{};
+    const uint64_t card_serial = sl_load_be64(fmt.serial) ^ sl_load_be64(fmt.serial + 8) ^
+                                 sl_load_be64(fmt.serial + 16) ^ sl_load_be64(fmt.serial + 24);
+    sl_store_be64(sys.serial_number, card_serial);
     sys.serial_seed = serial_seed;
     sys.checksum = 0;
     sys.checksum = calc_crc32_bitwise(reinterpret_cast<u8*>(&sys), sizeof(SystemSaveData));
@@ -553,9 +821,112 @@ int preburst_check_card_character_import() {
     CHECK(preburst_card_ui_import_character(raw_path.string().c_str(), 1, "card-dst", 3) == SL_OK);
     n = preburst_card_ui_list_characters("card-dst", entries, 4);
     CHECK(n == 3 && entries[2].slot == 3 && std::strcmp(entries[2].name, "Ash") == 0);
-    std::filesystem::remove(raw_path, ec);
 
-    // 6. Render the Saves page with both the GameCube card manager and PSO character sections attached.
+    // 5b. Migrate card-src to big-endian GameCube format, export to .raw, and import from that real GameCube BE .raw
+    // into legacy LE card-dst (cross-endian single-character transfer!).
+    preburst_card_migrate_legacy_store(store.id);
+    // card-src is now big-endian GameCube; re-create a legacy LE destination card to verify BE -> LE conversion too.
+    write_pso_card(store, "card-le-dst", 0x22446688, *dst_file);
+    size_t be_raw_size = 0;
+    CHECK(sl_memcard_store_export_image(store, "card-src", nullptr, 0, &be_raw_size) == SL_MEMCARD_READY &&
+          be_raw_size > 0);
+    std::vector<uint8_t> be_raw(be_raw_size);
+    CHECK(sl_memcard_store_export_image(store, "card-src", be_raw.data(), be_raw.size(), &be_raw_size) ==
+          SL_MEMCARD_READY);
+    const std::filesystem::path be_raw_path = std::filesystem::path(PREBURST_INTEGRITY_DIR) / "card_src_be_test.raw";
+    if (std::FILE* fp = std::fopen(be_raw_path.string().c_str(), "wb")) {
+        CHECK(std::fwrite(be_raw.data(), 1, be_raw.size(), fp) == be_raw.size());
+        std::fclose(fp);
+    } else {
+        CHECK(!"open temp be raw");
+    }
+    n = preburst_card_ui_list_characters(be_raw_path.string().c_str(), entries, 4);
+    CHECK(n == 1 && entries[0].slot == 1 && std::strcmp(entries[0].name, "Ash") == 0);
+    CHECK(preburst_card_ui_import_character(be_raw_path.string().c_str(), 1, "card-le-dst", 2) == SL_OK);
+    CHECK(preburst_card_ui_import_character(be_raw_path.string().c_str(), 1, "card-dst", 1) == SL_OK);
+    n = preburst_card_ui_list_characters("card-le-dst", entries, 4);
+    CHECK(n == 2 && entries[1].slot == 2 && std::strcmp(entries[1].name, "Ash") == 0 &&
+          std::strcmp(entries[1].summary, "HUmar | Lv 42 | Skyly") == 0);
+    std::filesystem::remove(be_raw_path, ec);
+
+    // 5c. Export card-src (BE) files into a Dolphin GCI Folder and verify listing & importing characters directly
+    // from BOTH the folder path and the PSO_CHARACTER.gci file path (sibling PSO_SYSTEM.gci auto-discovery).
+    const std::filesystem::path gci_folder = std::filesystem::path(PREBURST_INTEGRITY_DIR) / "dolphin_card_a_test";
+    std::filesystem::remove_all(gci_folder, ec);
+    std::filesystem::create_directories(gci_folder, ec);
+    struct ExportFolderCtx {
+        const std::filesystem::path* dir;
+        int written = 0;
+    } exp_ctx{&gci_folder, 0};
+    (void)sl_memcard_store_files(
+        store, "card-src",
+        [](void* user, uint32_t, const sl_card_dir_entry* entry, const void* gci, size_t size) -> int {
+            auto* c = static_cast<ExportFolderCtx*>(user);
+            char fn[64];
+            std::snprintf(fn, sizeof fn, "%.2s-%.4s-%.32s.gci", reinterpret_cast<const char*>(entry->maker_code),
+                          reinterpret_cast<const char*>(entry->game_code),
+                          reinterpret_cast<const char*>(entry->file_name));
+            const std::filesystem::path outp = (*c->dir) / fn;
+            if (std::FILE* fp = std::fopen(outp.string().c_str(), "wb")) {
+                if (std::fwrite(gci, 1, size, fp) == size)
+                    ++c->written;
+                std::fclose(fp);
+            }
+            return 0;
+        },
+        &exp_ctx);
+    CHECK(exp_ctx.written >= 2);
+    const std::string gci_folder_str = gci_folder.string();
+    const std::string gci_char_str = (gci_folder / "8P-GPOE-PSO_CHARACTER.gci").string();
+    n = preburst_card_ui_list_characters(gci_folder_str.c_str(), entries, 4);
+    CHECK(n == 1 && entries[0].slot == 1 && std::strcmp(entries[0].name, "Ash") == 0);
+    n = preburst_card_ui_list_characters(gci_char_str.c_str(), entries, 4);
+    CHECK(n == 1 && entries[0].slot == 1 && std::strcmp(entries[0].name, "Ash") == 0);
+    CHECK(preburst_card_ui_import_character(gci_folder_str.c_str(), 1, "card-le-dst", 3) == SL_OK);
+    n = preburst_card_ui_list_characters("card-le-dst", entries, 4);
+    CHECK(n == 3 && entries[2].slot == 3 && std::strcmp(entries[2].name, "Ash") == 0);
+
+    // 5d. Verify importing the Dolphin GCI folder via drag-and-drop sets the new card's 32-byte header serial so
+    // CARDGetSerialNo matches PSO_SYSTEM's SystemSaveData::serial_number (otherwise PSO reports a damaged save!).
+    uint64_t expected_gci_serial = 0;
+    {
+        const std::filesystem::path sys_gci_path = gci_folder / "8P-GPOE-PSO_SYSTEM.gci";
+        if (std::FILE* fp = std::fopen(sys_gci_path.string().c_str(), "rb")) {
+            std::vector<uint8_t> sys_bytes(SL_CARD_GCI_HEADER_SIZE + sizeof(CardSaveHeader) + sizeof(SystemSaveData));
+            const size_t got = std::fread(sys_bytes.data(), 1, sys_bytes.size(), fp);
+            std::fclose(fp);
+            CHECK(got == sys_bytes.size());
+            if (got == sys_bytes.size()) {
+                expected_gci_serial =
+                    sl_load_be64(sys_bytes.data() + SL_CARD_GCI_HEADER_SIZE + sizeof(CardSaveHeader) + 0x110);
+            }
+        }
+    }
+    sl_ui_event gci_drop{};
+    gci_drop.type = SL_UI_EVENT_DROP_FILE;
+    gci_drop.text = gci_folder_str.c_str();
+    CHECK(sl_ui_handle_event(&gci_drop) == 1);
+    sl_ui_frame_desc gci_fdesc{};
+    gci_fdesc.width = 1280;
+    gci_fdesc.height = 720;
+    gci_fdesc.delta_seconds = 1.0f / 60.0f;
+    CHECK(sl_ui_frame(&gci_fdesc) == SL_OK);
+    sl_ui_event gci_enter{};
+    gci_enter.type = SL_UI_EVENT_KEY;
+    gci_enter.code = SL_INPUT_KEY_RETURN;
+    gci_enter.down = 1;
+    CHECK(sl_ui_handle_event(&gci_enter) == 1);
+    CHECK(sl_ui_frame(&gci_fdesc) == SL_OK);
+    sl_card_image_info gci_card_info{};
+    CHECK(sl_memcard_store_info(store, "dolphin_card_a_test", &gci_card_info) == SL_MEMCARD_READY);
+    const uint64_t card_serial_xor = sl_load_be64(gci_card_info.serial) ^ sl_load_be64(gci_card_info.serial + 8) ^
+                                     sl_load_be64(gci_card_info.serial + 16) ^ sl_load_be64(gci_card_info.serial + 24);
+    CHECK(expected_gci_serial != 0);
+    CHECK(card_serial_xor == expected_gci_serial);
+    std::filesystem::remove_all(gci_folder, ec);
+
+    // 6. Render the Saves page with both the GameCube card manager and PSO character sections attached, and verify
+    // dropping a PSO .raw card image opens the confirmation prompt without modifying existing cards until chosen.
     CHECK(sl_ui_select_page(sl_ui_find_page("Saves")) == SL_OK);
     CHECK(sl_ui_show() == SL_OK);
     sl_ui_frame_desc fdesc{};
@@ -564,6 +935,22 @@ int preburst_check_card_character_import() {
     fdesc.delta_seconds = 1.0f / 60.0f;
     CHECK(sl_ui_frame(&fdesc) == SL_OK);
     CHECK(sl_ui_frame(&fdesc) == SL_OK);
+
+    sl_ui_event drop{};
+    drop.type = SL_UI_EVENT_DROP_FILE;
+    const std::string raw_drop = raw_path.string();
+    drop.text = raw_drop.c_str();
+    CHECK(sl_ui_handle_event(&drop) == 1);
+    CHECK(sl_ui_frame(&fdesc) == SL_OK);
+    // Dismissing with Escape leaves existing card-dst untouched.
+    sl_ui_event esc{};
+    esc.type = SL_UI_EVENT_KEY;
+    esc.code = SL_INPUT_KEY_ESCAPE;
+    esc.down = 1;
+    CHECK(sl_ui_handle_event(&esc) == 1);
+    CHECK(sl_ui_is_visible() == 1);
+    CHECK(sl_ui_frame(&fdesc) == SL_OK);
+    std::filesystem::remove(raw_path, ec);
 
     delete src_file;
     delete dst_file;

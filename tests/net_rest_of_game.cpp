@@ -5,7 +5,6 @@
 // models' seam, which the heap's free calls, the screen's kind, which the particles' draw marks, its windows' layer,
 // which the windows' walk marks, and the objects' seam, which TObject's walks and destructor call, do nothing; the draw
 // distance's seam, which the heap and the walks call, draws as the game draws.
-#define TOBJECT_OUT_OF_LINE_HELPERS
 #include "types.h"
 #include "ntinf/NetworkInfoEntry.h"
 #include "ntinf/NetworkInfoLoader.h"
@@ -21,7 +20,6 @@
 #include "pso/render/render_util.h"
 #include "pso/system/ControllerInput.h"
 #include "pso/system/ControllerInputState.h"
-#include "pso/system/debug_print.h"
 #include "pso/system/main_loop.h"
 #include "pso/system/scene/OnlineLobbyScene.h"
 #include "pso/system/task/TObject.h"
@@ -62,7 +60,7 @@ void debug_print(const char*) {}
 
 // No pad, no keyboard, no reset; the lobby's handler has nothing to send.
 void update_controller_input() {}
-s32 test_pressed_buttons_packed(ControllerInputContext*, s32) { return 0; }
+s32 test_pressed_buttons_with_cstick(ControllerInputContext*, s32) { return 0; }
 s32 keyboard_read_key_checked(u8) { return 0; }
 s32 poll_reset_request(void) { return 0; }
 void send_and_handle() {}
@@ -124,11 +122,5 @@ extern "C" int32_t preburst_view_subpass(int32_t) { return 0; }
 // ScreenSpriteDraw.cpp's, with the port's override (override/bswap_32.cpp).
 void bswap_32(u32* val) { *val = sl_load_le32(val); }
 
-// TObject's flag helpers, out of line as the game's units define them.
-void TObject::allow_rendering() { m_flags &= ~DISALLOW_RENDER; }
-void TObject::disallow_rendering() { m_flags |= DISALLOW_RENDER; }
-void TObject::disallow_rendering_shadows() { m_flags |= DISALLOW_RENDER_SHADOWS; }
-void TObject::pause_update() { m_flags |= PAUSE_UPDATE; }
-void TObject::resume_update() { m_flags &= ~PAUSE_UPDATE; }
+// TObject's flag helper not defined inline in TObject.h.
 void TObject::toggle_pause() { m_flags ^= PAUSE_UPDATE; }
-void TObject::queue_destruction() { m_flags |= QUEUE_DESTRUCTION; }

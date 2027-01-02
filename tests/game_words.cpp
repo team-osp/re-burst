@@ -210,7 +210,7 @@ void check_language(const Language& language, const std::vector<uint8_t>& file) 
     }
     const Block copy = aligned(host_file.size());
     std::memcpy(copy.get(), host_file.data(), host_file.size());
-    const uint32_t header = preburst_import::load32(host_file.data(), Order::host);
+    const uint32_t header = preburst_import::load32(host_file.data(), Order::console);
     const Block block = aligned(header);
     const uint32_t decoded = reinterpret_cast<QuestDownloadFile*>(copy.get())
                                  ->decrypt(static_cast<s32>(host_file.size()), block.get(), header);

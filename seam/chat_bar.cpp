@@ -474,7 +474,7 @@ extern "C" void preburst_chat_tick(int32_t original_chat_active) {
 
     if (should_send && to_send[0] != '\0') {
         ChatShortcut submission{};
-        submission.kind.value = 1;
+        submission.value = 1;
         const char lang = (current_language == LANGUAGE_JAPANESE) ? 'J' : 'E';
         std::snprintf(submission.body.text, sizeof submission.body.text, "\t%c%s", lang, to_send);
         chat_accept_submission(&submission);

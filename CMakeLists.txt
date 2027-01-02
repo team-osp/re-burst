@@ -275,12 +275,19 @@ target_compile_definitions(preburst_game PRIVATE main=preburst_game_main)
 add_library(preburst_players OBJECT seam/player.cpp seam/floor.cpp seam/texlist.cpp seam/windows.cpp seam/logos.cpp
             seam/draw_state.cpp seam/scene_lights.cpp seam/model_check.cpp seam/online_lobby.cpp
             seam/online_scenes.cpp seam/online_split.cpp seam/online_ui.cpp seam/coop_seat.cpp seam/card_ui.cpp
-            seam/keyboard.cpp seam/chat_bar.cpp seam/movie.cpp seam/menu_lines.cpp)
+            seam/card_views.cpp seam/keyboard.cpp seam/chat_bar.cpp seam/camera_mouse.cpp seam/movie.cpp)
 preburst_port_includes(preburst_players)
 # The game's headers declare its main, which these units take under the game's units' name for it (above).
 target_compile_definitions(preburst_players PRIVATE main=preburst_game_main)
 target_link_libraries(preburst_players PRIVATE sonar::legacy sonar::core sonar::kit_ninja sonar::kit_dolphin_sdk
                       sonar::kit_card sonar::fmt_card sonar::fmt_sfd)
+if(TARGET sonar::sl-schema)
+    sonar_add_schema(preburst_players seam/pso_saves.schema PREFIX pso_saves LANGUAGE CXX
+                     INCLUDES sonar/legacy/compiler.h pso/ui/frontend/TAdPlayerLoadGC_MemCard.h
+                              pso/ui/frontend/TAdSinglePlyChrSelectGC.h pso/system/save/CharacterFile.h
+                              pso/player/GuildCardSaveData.h)
+    target_compile_definitions(preburst_players PRIVATE PREBURST_HAS_SAVES_SCHEMA=1)
+endif()
 
 # Online play's server and Hunter's License (seam/online.cpp; docs/architecture.md, Online play): port.online.server,
 # config:servers.toml and each entry's license in user:servers/. It reads nothing of the game's, so its own test
@@ -1114,13 +1121,15 @@ add_test(NAME preburst_heap COMMAND preburst_game_test heap)
 add_test(NAME preburst_card_serial COMMAND preburst_game_test card_serial)
 add_test(NAME preburst_card_character_import COMMAND preburst_game_test card_character_import)
 add_test(NAME preburst_item_registry COMMAND preburst_game_test item_registry)
+add_test(NAME preburst_quest_speaker COMMAND preburst_game_test quest_speaker)
 add_test(NAME preburst_adx COMMAND preburst_game_test adx)
 add_test(NAME preburst_adx_disc COMMAND preburst_game_test adx_disc "${CMAKE_CURRENT_SOURCE_DIR}/decomp/orig/GPOE8P")
 set_tests_properties(preburst_adx PROPERTIES TIMEOUT 60)
 add_test(NAME preburst_prs COMMAND preburst_game_test prs)
 add_test(NAME preburst_scene_fixture COMMAND preburst_game_test scene_fixture)
 foreach(check IN ITEMS clear_stretch scene_before_2d ids_stable split_tiles hor_plus no_empty shadow_map capture_rect
-                       pass_ids hud_anchors particles_unordered project_sdk loading_star_bounds status_follower)
+                       pass_ids hud_anchors particles_unordered project_sdk loading_star_bounds status_follower
+                       hud_fov_invariant)
     add_test(NAME preburst_view_${check} COMMAND preburst_game_test view_${check})
 endforeach()
 foreach(check IN ITEMS one_call_per_tree hidden_node nested_draw ids_stable object_owners no_cpu_vertices
@@ -1231,7 +1240,7 @@ sonar_port_tree_lock(preburst_sdk_layout preburst_musyx_layout preburst_avetcp_l
 # The game's own network calls on the kit, on the loopback: its sockets, its set-up and its packets' cipher, compiled as
 # the game's units are, with the port's overrides, and the units under them, its task tree, its heaps and its allocator;
 # tests/net_rest_of_game.cpp stands in for the rest of the game they call, the models' and the screen's seams among it.
-set(PREBURST_NET_UNITS psov3/pso/network/TTcpSocket psov3/pso/network/TUdpSocket psov3/pso/network/NetworkConnect
+set(PREBURST_NET_UNITS psov3/pso/network/TUdpSocket psov3/pso/network/NetworkConnect
     psov3/pso/network/PSOV3EncryptionTCP psov3/pso/network/PSOV3Encryption psov3/pso/system/task/TObject
     psov3/pso/system/THeap psov3/memory psov3/MemoryMove)
 add_library(preburst_net_units OBJECT)
@@ -1383,7 +1392,8 @@ sonar_add_schema(preburst_import_lib importer/preburst.schema PREFIX preburst LA
                           pso/item/TItemObject.h pso/item/armor/TItemProUnit.h pso/weapon/WeaponAttackActions.h
                           pso/technique/TechniqueBoost.h pso/item/mag/TItemMag.h pso/item/mag/TItemMagSub.h
                           pso/item/drop/TItemDrop.h pso/render/TFogCtrl.h pso/effect/TEffIndirectCtrl.h
-                          pso/object/switch/TOChatSensor.h pso/ui/window/TWindowDD.h walk_roots.h)
+                          pso/object/switch/TOChatSensor.h pso/ui/window/TWindowDD.h pso/system/GameUtil.h
+                          pso/player/TPlyCharDataInlines.h walk_roots.h)
 add_executable(preburst-import importer/main.cpp)
 target_link_libraries(preburst-import PRIVATE preburst_import_lib)
 if(WIN32 AND _preburst_rc)
@@ -1456,8 +1466,11 @@ foreach(mode IN ITEMS compiles roundtrip offsets classes skin-short)
 endforeach()
 add_test(NAME preburst_import_help COMMAND preburst-import --help)
 set_tests_properties(preburst_import_help PROPERTIES PASS_REGULAR_EXPRESSION "^usage: preburst-import")
+add_test(NAME preburst_resolve_sonarlib
+         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/resolve_sonarlib_test.py")
 # Every member of the schema's structures named, against the game's types in the test's debug information.
 sonar_add_schema_check(preburst_import_schema importer/preburst.schema TARGET preburst_import_test)
+sonar_add_schema_check(preburst_saves_schema seam/pso_saves.schema TARGET preburst_game_test)
 
 option(PREBURST_INSTALL "Install pre:burst binaries and desktop integration assets" ON)
 if(PREBURST_INSTALL)

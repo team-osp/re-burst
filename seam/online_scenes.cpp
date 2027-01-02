@@ -39,8 +39,8 @@ namespace {
 
 constexpr uint32_t max_entries = 8;
 constexpr size_t label_max = 88;
-// Maximum menu entries in VIEW_LIST: Connect + max_entries + Edit + License + Add + Back.
-constexpr uint32_t max_menu_rows = max_entries + 6;
+// Maximum menu entries in VIEW_LIST: Connect + max_entries + Edit + License + Add + Auto Disconnect + Back.
+constexpr uint32_t max_menu_rows = max_entries + 7;
 
 enum OnlineView : uint8_t {
     VIEW_LIST = 0,
@@ -64,6 +64,7 @@ constexpr s32 act_connect = 1000;
 constexpr s32 act_go_edit = 1001;
 constexpr s32 act_go_license = 1002;
 constexpr s32 act_go_add = 1003;
+constexpr s32 act_auto_disconnect = 1004;
 constexpr s32 act_back = -1;
 
 constexpr s32 act_fld_name = 2000;
@@ -546,7 +547,7 @@ void TAdServerListGC::open_list_view(s16 focus_row) {
         message->append_line(status_msg, 1);
 
     uint32_t row = 0;
-    const s32 total_rows = (sel_idx >= 0 ? 1 : 0) + (s32)count + (sel_idx >= 0 ? 4 : 3);
+    const s32 total_rows = (sel_idx >= 0 ? 1 : 0) + (s32)count + (sel_idx >= 0 ? 5 : 4);
     menu = create_titled_window_menu(&menu_pos, total_rows, "NETWORK", local_client_id);
 
     if (sel_idx >= 0) {
@@ -597,6 +598,12 @@ void TAdServerListGC::open_list_view(s16 focus_row) {
     menu->add_text_entry("Add New Server", 6, act_go_add);
     if (sel_idx < 0)
         menu->add_text_entry("Hunter's License", 6, act_go_license);
+    if (row < max_menu_rows) {
+        snprintf(row_labels[row], sizeof row_labels[row], "Auto Disconnect: %s",
+                 preburst_online_auto_disconnect_label(preburst_online_get_auto_disconnect()));
+        menu->add_text_entry(row_labels[row], 6, act_auto_disconnect);
+        ++row;
+    }
     menu->add_text_entry("Back", 6, act_back);
     menu->update_layout_height(menu_width);
     if (focus_row > 0 && focus_row < total_rows)
@@ -1173,6 +1180,17 @@ void TAdServerListGC::run_task() {
         populate_edit_form(blank, false);
         set_status("");
         open_edit_view();
+        return;
+    }
+    if (value == act_auto_disconnect) {
+        const int32_t cur = preburst_online_get_auto_disconnect();
+        const int32_t next = (cur == 4) ? 0 : (cur + 1);
+        (void)preburst_online_set_auto_disconnect(next);
+        char msg[96];
+        snprintf(msg, sizeof msg, "Auto Disconnect set to %s.", preburst_online_auto_disconnect_label(next));
+        set_status(msg);
+        const s16 focus = (s16)((sel_idx >= 0 ? 1 : 0) + (s32)count + (sel_idx >= 0 ? 3 : 2));
+        open_list_view(focus);
         return;
     }
     if (value >= 0 && (uint32_t)value < count) {

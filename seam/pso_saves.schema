@@ -1,0 +1,311 @@
+# Console (big-endian GameCube) layouts of Phantasy Star Online Episode I & II Plus memory card files:
+# PSO_SYSTEM (CardSaveHeader + SystemSaveData), PSO_CHARACTER (CardSaveHeader + CharacterFile), and
+# PSO_GUILDCARD (CardSaveHeader + GuildCardSaveData).
+#
+# Every structure is `same` (identical size and field offsets on console and host); sl-schema generates
+# byte-exact big-endian <-> host converters, and sonar_add_schema_check verifies every field against the
+# port's DWARF debug info.
+
+struct CardSaveHeader size 0x2048 type "CardSaveHeader" same
+    u8  title[32]      0x0000 bytes
+    u8  comment[32]    0x0020 bytes
+    u8  banner[0x1800] 0x0040 bytes  # GX RGB5A3 texture, big-endian on console and host
+    u8  icon[0x800]    0x1840 bytes  # GX RGB5A3 texture, big-endian on console and host
+    s32 size           0x2040
+    u32 crc            0x2044
+end
+
+struct SystemSaveData size 0x11C type "SystemSaveData" same
+    u32 checksum             0x000
+    s16 music_stream_gain    0x004
+    s8  cue_stream_gain      0x006
+    s8  language             0x007
+    s32 clock_offset_frames  0x008
+    s16 udp_option           0x00C
+    s16 surround_sound       0x00E
+    u8  event_flags[256]     0x010 bytes
+    u8  serial_number[8]     0x110 bytes  # kept big-endian on host (override/TAdSinglePlyChrSelectGC_reset_save_header.cpp)
+    s32 serial_seed          0x118
+end
+
+struct TItemData size 0x14 type "TItemData" same
+    u8  data1.data_u8[12] 0x00 bytes  # item data1 bytes/LE16 fields match console layout on host
+    u32 id                0x0C
+    u32 data2.data_u32    0x10        # kept as console u32 word in host order (override/TItemData_serialize_mag.cpp)
+end
+
+struct TPlyInventoryItem size 0x1C type "TPlyInventoryItem" same
+    u8        m_present[4] 0x00 bytes
+    u32       m_flags      0x04
+    TItemData m_data       0x08
+end
+
+struct player_stats size 0x24 type "player_stats" same
+    s16 atp              0x00
+    s16 mst              0x02
+    s16 evp              0x04
+    s16 hp               0x06
+    s16 dfp              0x08
+    s16 ata              0x0A
+    s16 lck              0x0C
+    s16 esp              0x0E
+    f32 proportions      0x10
+    f32 knockback_resist 0x14
+    s32 level            0x18
+    s32 sl_legacy_exp    0x1C  # exp, macro-renamed by sonar/legacy/math.h
+    s32 meseta           0x20
+end
+
+struct disp_data_part2 size 0x50 type "disp_data_part2" same
+    u8  name[16]             0x00 bytes
+    u8  smth[8]              0x10 bytes
+    u32 name_colour          0x18
+    u8  extra_model          0x1C
+    u8  padding[15]          0x1D bytes
+    u32 name_colour_checksum 0x2C
+    s8  section_id           0x30
+    s8  char_class           0x31
+    s8  v2_flags             0x32
+    u8  version              0x33
+    u32 class_flags          0x34
+    s16 appearance_data[8]   0x38
+    f32 proportions.x        0x48
+    f32 proportions.y        0x4C
+end
+
+struct gc_tag size 0x04 type "gc_tag" same
+    s8  tag0 0x00
+    u8  tag1 0x01
+    s16 tag2 0x02
+end
+
+struct ActionPalette size 0x24 type "ActionPalette" same
+    s32    bank       0x00
+    gc_tag m_tags[4]  0x04
+    gc_tag m_tags1[4] 0x14
+end
+
+struct TPlyDispConfig size 0x48 type "TPlyDispConfig" same
+    ActionPalette m_primary_palette   0x00
+    ActionPalette m_secondary_palette 0x24
+end
+
+struct TPlyCharData size 0x41C type "TPlyCharData" same
+    u8                m_num_items         0x000
+    u8                m_hp_materials_used 0x001
+    u8                m_tp_materials_used 0x002
+    u8                m_language          0x003
+    TPlyInventoryItem m_items[30]         0x004
+    player_stats      m_stats             0x34C
+    disp_data_part2   m_disp_part2        0x370
+    TPlyDispConfig    m_config            0x3C0
+    u8                m_tech_levels[20]   0x408 bytes
+end
+
+struct BankItemRecord size 0x18 type "BankItemRecord" same
+    TItemData item   0x00
+    s16       amount 0x14
+    s16       used   0x16
+end
+
+struct SymbolChatPart size 0x04 type "SymbolChatPart" same
+    s8 id    0x00
+    u8 x     0x01
+    u8 y     0x02
+    u8 flags 0x03
+end
+
+struct SymbolChatPayload size 0x3C type "SymbolChatPayload" same
+    u32            appearance      0x00
+    u16            object_parts[4] 0x04
+    SymbolChatPart parts[12]       0x0C
+end
+
+struct SymbolChatPreset size 0x58 type "SymbolChatPreset" same
+    u32               flags    0x00
+    u8                name[23] 0x04 bytes
+    SymbolChatPayload payload  0x1C
+end
+
+struct WordSelectMessage size 0x1C type "WordSelectMessage" same
+    s16 count             0x00
+    s16 type              0x02
+    s16 ids[8]            0x04
+    s32 numeric_parameter 0x14
+    s32 reserved          0x18
+end
+
+struct ChatShortcut size 0x54 type "ChatShortcut" same
+    u32 value 0x00
+    union body 0x04 0x50 by value
+    case 1
+        u8                text[80]           0 bytes
+    case 2
+        WordSelectMessage message            0
+    case 3
+        s32               symbol_chat_preset 0
+    end
+end
+
+struct BattleRecord size 0x1C type "BattleRecord" same
+    u16 place_counts[4]    0x00
+    u16 disconnect_count   0x08
+    u16 reserved_counts[3] 0x0A
+    u32 reserved_values[2] 0x10
+    u8  pad_18[4]          0x18 bytes
+end
+
+struct TObjTombstoneSpot size 0x10 type "TObjTombstoneSpot" same
+    s8  phase           0x00
+    s8  layout          0x01
+    s8  sl_legacy_floor 0x02  # floor, macro-renamed by sonar/legacy/math.h
+    u8  pad_3           0x03
+    f32 position.x 0x04
+    f32 position.y 0x08
+    f32 position.z 0x0C
+end
+
+struct TObjTombstoneRecord size 0x50 type "TObjTombstoneRecord" same
+    s8  phase            0x00
+    s8  layout           0x01
+    u8  sl_legacy_floor  0x02  # floor, macro-renamed by sonar/legacy/math.h
+    u8  pad_3            0x03
+    s16 deaths           0x04
+    s16 pad_6            0x06
+    u32 date             0x08
+    s32 rt_index         0x0C
+    f32 position.x       0x10
+    f32 position.y       0x14
+    f32 position.z       0x18
+    u8  display_name[20] 0x1C bytes
+    u8  unit_name[32]    0x30 bytes
+end
+
+struct ChallengeStageRank size 0x08 type "ChallengeStageRank" same
+    u32 award_flags 0x00
+    s32 rank        0x04
+end
+
+struct ChallengeRecord size 0x100 type "ChallengeRecord" same
+    u16                 title_color              0x00
+    s16                 pad_2                    0x02
+    s32                 stage_times[23]          0x04
+    TObjTombstoneRecord tombstone                0x60
+    TObjTombstoneSpot   tombstone_spot           0xB0
+    ChallengeStageRank  ranks[3]                 0xC0
+    u8                  rank_title[12]           0xD8 bytes
+    ChallengeStageRank  ep2_split_rank           0xE4
+    s32                 ep2_split_stage_times[5] 0xEC
+end
+
+struct ChoiceSearchSelection size 0x08 type "ChoiceSearchSelection" same
+    u32 parent_choice_id 0x00
+    u32 choice_id        0x04
+end
+
+struct ChoiceSearchSelections size 0x28 type "ChoiceSearchSelections" same
+    ChoiceSearchSelection entries[5] 0x00
+end
+
+struct TPlyGuildCardTag size 0x08 type "TPlyGuildCardTag" same
+    u8  m_tag0             0x00
+    u8  m_tag1             0x01
+    u16 m_tag2             0x02
+    u32 m_guildcard_number 0x04
+end
+
+struct GuildCardEntry size 0x90 type "GuildCardEntry" same
+    TPlyGuildCardTag tag        0x00
+    u8               name[24]   0x08 bytes
+    u8               text[108]  0x20 bytes
+    s8               flags      0x8C
+    s8               language   0x8D
+    s8               section_id 0x8E
+    s8               char_class 0x8F
+end
+
+struct SavedGuildCard size 0x90 type "SavedGuildCard" same
+    GuildCardEntry card 0x00
+end
+
+struct CharacterSaveRecord size 0x2370 type "CharacterSaveRecord" same
+    s32                    flags                   0x0000
+    u32                    creation_seconds        0x0004
+    u32                    magic                   0x0008
+    s32                    play_time               0x000C
+    s32                    saved_options           0x0010
+    u32                    save_count              0x0014
+    u8                     account[28]             0x0018 bytes
+    u8                     user_name[16]           0x0034 bytes
+    u8                     quest_story_flags[4][0x80] 0x0044 bytes
+    s32                    death_count             0x0244
+    s32                    bank_item_count         0x0248
+    s32                    bank_meseta             0x024C
+    BankItemRecord         bank_items[200]         0x0250
+    SavedGuildCard         guild_card              0x1510
+    SymbolChatPreset       symbol_chat_presets[12] 0x15A0
+    ChatShortcut           chat_shortcuts[20]      0x19C0
+    u8                     short_mail_text[172]    0x2050 bytes
+    u8                     info_board_text[172]    0x20FC bytes
+    BattleRecord           online_battle           0x21A8
+    ChallengeRecord        challenge               0x21C4
+    s16                    short_list_order[20]    0x22C4
+    ChoiceSearchSelections choice_search           0x22EC
+    s32                    quest_counters[16]      0x2314
+    BattleRecord           split_screen_battle     0x2354
+end
+
+struct CharacterCopyStamp size 0x08 type "CharacterCopyStamp" same
+    u32 copied    0x00
+    s32 copy_time 0x04
+end
+
+struct CharacterFileSlot size 0x2798 type "CharacterFileSlot" same
+    TPlyCharData        chardata     0x0000
+    CharacterSaveRecord record       0x041C
+    CharacterCopyStamp  copy_stamp   0x278C
+    u8                  pad_2794[4]  0x2794 bytes
+end
+
+struct CharacterFile size 0x1156C type "CharacterFile" same
+    u32               checksum         0x00000
+    CharacterFileSlot slots[7]         0x00004
+    u8                serial_number[16] 0x1152C bytes
+    u8                access_key[16]   0x1153C bytes
+    u8                password[16]     0x1154C bytes
+    u32               music_flags[2]   0x1155C
+    u32               save_count       0x11564
+    s32               cipher_seed      0x11568
+end
+
+struct GuildCardSlot size 0x100 type "GuildCardSlot" same
+    TPlyGuildCardTag tag        0x00
+    u8               name[24]   0x08 bytes
+    u8               text[108]  0x20 bytes
+    s8               flags      0x8C
+    s8               language   0x8D
+    s8               section_id 0x8E
+    s8               char_class 0x8F
+    u8               pad_90     0x90
+    u8               pad_91     0x91
+    u8               pad_92     0x92
+    u8               pad_93     0x93
+    u8               note.text[108] 0x94 bytes
+end
+
+struct GuildCardList size 0xD2C0 type "GuildCardList" same
+    u8            pad_0[0xC0]  0x0000 bytes
+    GuildCardSlot entries[210] 0x00C0
+end
+
+struct GuildCardTags size 0xFC0 type "GuildCardTags" same
+    GuildCardEntry entries[28] 0x000
+end
+
+struct GuildCardSaveData size 0xE28C type "GuildCardSaveData" same
+    u32           checksum          0x0000
+    GuildCardList list              0x0004
+    GuildCardTags tags              0xD2C4
+    s32           timestamp_seconds 0xE284
+    s32           cipher_seed       0xE288
+end

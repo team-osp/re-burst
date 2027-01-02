@@ -712,6 +712,30 @@ int main() {
     CHECK(sl_log_add_sink(keep_record, nullptr, &sink) == SL_OK);
     CHECK(preburst_online_register() == SL_OK);
     CHECK(sl_settings_find("port.online.server").id != 0);
+    CHECK(sl_settings_find("port.online.auto_disconnect").id != 0);
+
+    // Auto Disconnect defaults to Off (4 -> 0 seconds), accepts 0..4, clamps out-of-range values to Off, and stays
+    // synchronized with port.online.auto_disconnect.
+    CHECK(preburst_online_get_auto_disconnect() == 4);
+    CHECK(preburst_online_auto_disconnect_seconds() == 0);
+    CHECK(std::strcmp(preburst_online_auto_disconnect_label(4), "Off") == 0);
+    const int32_t expected_secs[5] = {900, 1800, 2700, 3600, 0};
+    const char* expected_labels[5] = {"15 minutes", "30 minutes", "45 minutes", "60 minutes", "Off"};
+    for (int32_t opt = 0; opt < 5; ++opt) {
+        CHECK(preburst_online_set_auto_disconnect(opt) == 1);
+        CHECK(preburst_online_get_auto_disconnect() == opt);
+        CHECK(preburst_online_auto_disconnect_seconds() == expected_secs[opt]);
+        CHECK(std::strcmp(preburst_online_auto_disconnect_label(opt), expected_labels[opt]) == 0);
+        CHECK(sl_settings_get_choice(sl_settings_find("port.online.auto_disconnect")) == (uint32_t)opt);
+    }
+    CHECK(preburst_online_set_auto_disconnect(-1) == 1);
+    CHECK(preburst_online_get_auto_disconnect() == 4);
+    CHECK(preburst_online_set_auto_disconnect(99) == 1);
+    CHECK(preburst_online_get_auto_disconnect() == 4);
+    CHECK(sl_settings_set_choice(sl_settings_find("port.online.auto_disconnect"), 2) == SL_OK);
+    CHECK(preburst_online_get_auto_disconnect() == 2);
+    CHECK(preburst_online_auto_disconnect_seconds() == 2700);
+    CHECK(preburst_online_set_auto_disconnect(4) == 1);
 
     preburst_license kept{};
     without_user_folders(&kept);

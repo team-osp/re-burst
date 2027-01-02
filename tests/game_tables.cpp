@@ -145,7 +145,7 @@ void check_chat_sensor(const std::vector<uint8_t>& file) {
     }
     const Block copy = aligned(host.size());
     std::memcpy(copy.get(), host.data(), host.size());
-    const uint32_t header = preburst_import::load32(host.data(), Order::host);
+    const uint32_t header = preburst_import::load32(host.data(), Order::console);
     const Block block = aligned(header);
     const uint32_t decoded =
         reinterpret_cast<QuestDownloadFile*>(copy.get())->decrypt(static_cast<s32>(host.size()), block.get(), header);
@@ -406,8 +406,8 @@ void check_battle(const std::vector<uint8_t>& file) {
             player_stats& stats = params->stats[d][i];
             stats.bswap();
             const uint8_t* p = base + offsetof(BattleParameterFile, stats) + r * sizeof(player_stats);
-            const s16 values[] = {stats.stats.atp, stats.stats.mst, stats.stats.evp, stats.stats.hp,
-                                  stats.stats.dfp, stats.stats.ata, stats.stats.lck, stats.esp};
+            const s16 values[] = {stats.atp, stats.mst, stats.evp, stats.hp,
+                                  stats.dfp, stats.ata, stats.lck, stats.esp};
             for (size_t k = 0; k < 8; ++k)
                 same(static_cast<u16>(values[k]), le16(p + 2 * k), "a stat", r);
             same(bits_of(stats.proportions), le32(p + 0x10), "the proportions", r);
@@ -433,8 +433,9 @@ void check_battle(const std::vector<uint8_t>& file) {
             ActorParamBlock& resist = params->resistances[d][i];
             resist.swap_endian();
             p = base + offsetof(BattleParameterFile, resistances) + r * sizeof(ActorParamBlock);
+            const s16 resists[] = {resist.evp, resist.efr, resist.eic, resist.eth, resist.elt, resist.edk};
             for (size_t k = 0; k < 6; ++k)
-                same(static_cast<u16>(resist.values[k]), le16(p + 2 * k), "a resistance", r);
+                same(static_cast<u16>(resists[k]), le16(p + 2 * k), "a resistance", r);
             same(static_cast<uint32_t>(resist.value_1c), le32(p + 0x1C), "value_1c", r);
 
             BattleMovementParams& movement = params->movement[d][i];

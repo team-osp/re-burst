@@ -828,7 +828,34 @@ void preburst_screen_end(void) {
         state.ui_offset_x = place.offset_x;
         state.ui_offset_y = place.offset_y;
     }
-    const sl_result result = sl_ninja_screen_draw(screen, frame, &state, open_primitive, vertices, count);
+    // PSO draws 2D HUD and UI windows through the 3D scene's active perspective projection, canceling out the lens
+    // scale by baking inv_screen_scale (~tan(fov/2)) into load_screen_space_matrix(). During conversation close-ups
+    // (Rico capsules, NPC talks, cutscenes) the scene FOV steps every tick (77 -> 49 -> 77 deg). Folding the
+    // perspective X/Y scale and frustum offset into the local position matrix and submitting a unit-XY perspective
+    // projection produces bit-equivalent clip coordinates (x, y, z, w) while keeping both 2D vertices and SL_VIEW_2D
+    // projections invariant to camera FOV changes, so interpolated frames never bounce or stutter the HUD.
+    const sl_ninja_screen_state* submit = &state;
+    sl_ninja_screen_state normalized;
+    if (!state.orthographic && state.kind != SL_NINJA_SCREEN_OVER_SCENE) {
+        const float p00 = state.projection.m[0][0];
+        const float p02 = state.projection.m[0][2];
+        const float p11 = state.projection.m[1][1];
+        const float p12 = state.projection.m[1][2];
+        if (isfinite(p00) && isfinite(p02) && isfinite(p11) && isfinite(p12) && p00 != 0.0f && p11 != 0.0f) {
+            normalized = state;
+            for (int c = 0; c < 4; ++c) {
+                const float r2 = state.position.m[2][c];
+                normalized.position.m[0][c] = p00 * state.position.m[0][c] + p02 * r2;
+                normalized.position.m[1][c] = p11 * state.position.m[1][c] + p12 * r2;
+            }
+            normalized.projection.m[0][0] = 1.0f;
+            normalized.projection.m[0][2] = 0.0f;
+            normalized.projection.m[1][1] = 1.0f;
+            normalized.projection.m[1][2] = 0.0f;
+            submit = &normalized;
+        }
+    }
+    const sl_result result = sl_ninja_screen_draw(screen, frame, submit, open_primitive, vertices, count);
     if (result == SL_ERROR_INVALID_ARGUMENT || result == SL_ERROR_OUT_OF_MEMORY) {
         if (dropped++ == 0)
             SL_WARN("preburst.screen", "a draw of %u vertices is dropped: %s", count, sl_result_string(result));

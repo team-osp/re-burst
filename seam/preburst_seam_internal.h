@@ -11,6 +11,7 @@
 #include <sonar/kit/ninja/ninja.h>
 #include <sonar/kit/ninja/screen.h>
 #include <sonar/render.h>
+
 #if defined(SONAR_WITH_UI)
 #include <sonar/ui.h>
 #endif
@@ -306,6 +307,11 @@ typedef struct preburst_draw_lighting {
 // game's gx_chan_ctrl_light_mask holds, the lights of that mask as the frame's, the channels' colors and the fog.
 // Counts as one draw for the lights' counts. The game's thread.
 void preburst_lighting_for_draw(const sl_mat34* view, preburst_draw_lighting* out);
+
+// Converts one decrypted CharacterFileSlot between big-endian GameCube layout and little-endian host layout
+// (seam/card_views.cpp). Returns nonzero on success.
+int preburst_card_convert_character_slot(const uint8_t* src, int src_big_endian, uint8_t* dst, int dst_big_endian);
+void preburst_card_views_remember_seed(int32_t serial_seed);
 
 #if defined(SONAR_WITH_UI)
 // Summary of one PSO character slot listed by preburst_card_ui_list_characters (seam/card_ui.cpp).

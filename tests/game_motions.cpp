@@ -93,7 +93,7 @@ class List {
         // The file as read_player_motion copies it from ARAM, in whole 32-byte blocks (PlayerActionProvider.cpp:57-61).
         file_ = alloc_aligned32(host_file.size());
         std::memcpy(file_, host_file.data(), host_file.size());
-        const uint32_t header = preburst_import::load32(host_file.data(), Order::host);
+        const uint32_t header = preburst_import::load32(host_file.data(), Order::console);
         block_size_ = capacity != 0 ? capacity : header;
         block_ = alloc_aligned32(block_size_);
         const uint32_t decoded = reinterpret_cast<QuestDownloadFile*>(file_)->decrypt(

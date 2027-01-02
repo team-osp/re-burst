@@ -28,7 +28,7 @@
 #include "pso/map/MapSetArchive.h"
 #include "ginja/GinjaMaterialState.h"
 #include "ginja/GinjaModel.h"
-#include "pso/system/DataBlockRelocation.h"
+#include "pso/ui/charcreate/TCMCharacter.h"
 #include "pso/system/GslArchive.h"
 #include "pso/system/NinjaTypes.h"
 #include "pso/system/scene/TScene.h"

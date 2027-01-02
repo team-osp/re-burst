@@ -137,7 +137,7 @@ jobs:
           if dirty:
               errors.append(f"decomp/ has uncommitted modifications:\n{dirty}")
 
-          # 2. Validate overrides listed in port.lock exist and use valid edit kinds.
+          # 2. Validate overrides listed in port.lock exist, use valid edit kinds, and live in their kind's folder.
           valid_kinds = {"seam", "portability", "interpolation", "enhancement", "change"}
           locked_overrides = set()
           for entry in lock.get("overrides", []):
@@ -149,6 +149,11 @@ jobs:
                   locked_overrides.add(rel)
               if kind not in valid_kinds:
                   errors.append(f"port.lock override {rel} has invalid kind '{kind}'")
+              elif kind == "portability":
+                  if not rel.startswith(("override/portability/platform/", "override/portability/debt/")):
+                      errors.append(f"portability override must live under override/portability/platform/ or override/portability/debt/: {rel}")
+              elif not rel.startswith(f"override/{kind}/"):
+                  errors.append(f"{kind} override must live under override/{kind}/: {rel}")
 
           for p in sorted((root / "override").rglob("*")):
               if p.is_file() and p.suffix in {".c", ".cpp", ".h", ".hpp"}:
@@ -234,6 +239,8 @@ jobs:
             echo "- **Ref:** \`${REF}\`"
             echo "- **Commit:** \`${SHA}\`"
             echo "- **Source:** \`${SOURCE}\`"
+            echo ""
+            echo "_To override in a PR, set \`sonarlib: <branch|#pr|40-char-sha|github-url>\` in the PR description._"
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ -n "${PR_NUM}" ] && [ "${PR_MERGED}" != "true" ]; then
@@ -295,6 +302,7 @@ jobs:
           repo: ${{ needs.pr-checks.outputs.sonarlib_repo }}
           ref: ${{ needs.pr-checks.outputs.sonarlib_ref }}
           sha: ${{ needs.pr-checks.outputs.sonarlib_sha }}
+          source: ${{ needs.pr-checks.outputs.sonarlib_source }}
           token: ${{ secrets.SONARLIB_TOKEN }}
 
       - uses: ./.github/actions/setup-linux
@@ -347,6 +355,7 @@ jobs:
           repo: ${{ needs.pr-checks.outputs.sonarlib_repo }}
           ref: ${{ needs.pr-checks.outputs.sonarlib_ref }}
           sha: ${{ needs.pr-checks.outputs.sonarlib_sha }}
+          source: ${{ needs.pr-checks.outputs.sonarlib_source }}
           token: ${{ secrets.SONARLIB_TOKEN }}
 
       - uses: ./.github/actions/setup-linux
@@ -383,7 +392,7 @@ jobs:
       needs.pr-checks.result == 'success' &&
       needs.pr-checks.outputs.code_changed == 'true' &&
       (
-        (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')) ||
+        (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')) ||
         (github.event_name == 'pull_request' && (github.base_ref == 'master' || github.base_ref == 'main')) ||
         (github.event_name == 'workflow_dispatch' && inputs.mode == 'full')
       )
@@ -404,6 +413,7 @@ jobs:
           repo: ${{ needs.pr-checks.outputs.sonarlib_repo }}
           ref: ${{ needs.pr-checks.outputs.sonarlib_ref }}
           sha: ${{ needs.pr-checks.outputs.sonarlib_sha }}
+          source: ${{ needs.pr-checks.outputs.sonarlib_source }}
           token: ${{ secrets.SONARLIB_TOKEN }}
 
       - uses: ./.github/actions/setup-windows

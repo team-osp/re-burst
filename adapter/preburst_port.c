@@ -283,7 +283,7 @@ KOS_INIT_FLAGS(INIT_DEFAULT);
 // The importer that writes the package (importer/), by its ID and version: the mount refuses a package another version
 // wrote.
 #define PREBURST_IMPORTER_ID "preburst"
-#define PREBURST_IMPORTER_VERSION 2u
+#define PREBURST_IMPORTER_VERSION 3u
 // The console's main memory for the game: the SDK kit's largest on desktop, as the game's structures take more room
 // at 64-bit host sizes than at the console's; budgeted for Dreamcast's 16 MB total main RAM.
 #if defined(__DREAMCAST__)
@@ -1456,7 +1456,7 @@ static int start_overlay(void) {
 #else
     static char settings_line[sizeof settings_path + 32];
     static char user_line[sizeof user_path + 32];
-    sl_ui_item items[14];
+    sl_ui_item items[20];
     sl_ui_page_desc page = {SL_SIZE(sl_ui_page_desc)};
     uint32_t count = 0;
     sl_result result;
@@ -1464,6 +1464,16 @@ static int start_overlay(void) {
     snprintf(user_line, sizeof user_line, "User directory: %s", user_path);
     items[count].type = SL_UI_ITEM_SECTION;
     items[count++].text = "Controls";
+    items[count].type = SL_UI_ITEM_SETTING;
+    items[count++].text = "port.input.free_camera";
+    items[count].type = SL_UI_ITEM_SETTING;
+    items[count++].text = "port.input.stick_sensitivity";
+    items[count].type = SL_UI_ITEM_SETTING;
+    items[count++].text = "port.input.mouse_controls";
+    items[count].type = SL_UI_ITEM_SETTING;
+    items[count++].text = "port.input.mouse_sensitivity";
+    items[count].type = SL_UI_ITEM_SETTING;
+    items[count++].text = "port.input.camera_invert_y";
     items[count].type = SL_UI_ITEM_TEXT;
     items[count++].text = "Keyboard and Controller 1 share Player 1; extra controllers auto-join local co-op.";
     items[count].type = SL_UI_ITEM_TEXT;
@@ -1481,10 +1491,6 @@ static int start_overlay(void) {
     items[count++].text = "Boot";
     items[count].type = SL_UI_ITEM_SETTING;
     items[count++].text = "port.skip_logos";
-    items[count].type = SL_UI_ITEM_SECTION;
-    items[count++].text = "Menus";
-    items[count].type = SL_UI_ITEM_SETTING;
-    items[count++].text = "port.ingame_menu_lines";
     items[count].type = SL_UI_ITEM_SECTION;
     items[count++].text = "Files";
     items[count].type = SL_UI_ITEM_TEXT;
@@ -1518,22 +1524,32 @@ static int start_cards(void) {
     sl_save_store_desc desc = {SL_SIZE(sl_save_store_desc)};
     sl_result result;
     if ((!headless || (network && user_dir != NULL)) && replay_path == NULL) {
+#if !defined(__DREAMCAST__)
+        desc.backups = 8;
+        result = sl_save_store_open(&desc, &card_store);
+#else
         result = sl_save_store_open(NULL, &card_store);
+#endif
         if (result == SL_OK) {
 #if defined(__DREAMCAST__)
             preburst_card_codec_register();
+#else
+            preburst_card_migrate_legacy_store(card_store.id);
 #endif
             return 0;
         }
         fprintf(stderr, "preburst_port: user:saves cannot hold the cards (%s); they are kept in memory only\n",
                 sl_result_string(result));
     }
+    desc.backups = 0;
     desc.flags = SL_SAVE_STORE_MEMORY | SL_SAVE_STORE_NO_BACKUPS;
     result = sl_save_store_open(&desc, &card_store);
     if (result != SL_OK)
         return failed("sl_save_store_open", result);
 #if defined(__DREAMCAST__)
     preburst_card_codec_register();
+#else
+    preburst_card_views_set_store(card_store.id);
 #endif
     return 0;
 }
@@ -1623,6 +1639,7 @@ static int present(sl_window shown) {
         uint64_t now;
         float alpha;
         (void)sl_window_pump();
+        preburst_mouse_update_window();
         if (atomic_load(&run_ended))
             break;
         if (sl_window_quit_requested() || (sl_window_get_info(shown, &info) == SL_OK && info.close_requested)) {
@@ -2049,12 +2066,12 @@ int main(int argc, char** argv) {
     result = (sl_result)preburst_logo_skip_register();
     if (result != SL_OK)
         return failed("sl_settings_register", result);
-    // And port.ingame_menu_lines (seam/menu_lines.cpp), toggling the teal viewport border lines in the in-game menu.
-    result = (sl_result)preburst_ingame_menu_lines_register();
-    if (result != SL_OK)
-        return failed("sl_settings_register", result);
     // And port.online.server (seam/online.cpp), the server the game's online path reaches in place of Sega's.
     result = (sl_result)preburst_online_register();
+    if (result != SL_OK)
+        return failed("sl_settings_register", result);
+    // Optional modern right-stick camera and single main mouse toggle (seam/camera_mouse.cpp).
+    result = (sl_result)preburst_controls_register();
     if (result != SL_OK)
         return failed("sl_settings_register", result);
     // The card in each slot, registered before a device script or replay loads so set steps and replays can name
@@ -2196,14 +2213,17 @@ int main(int argc, char** argv) {
 #endif
         sdk.disc = "game:";
         sdk.card_store = card_store;
+        preburst_card_views(&sdk.card_views, &sdk.card_view_count);
         result = sl_dolphin_sdk_init(&sdk);
         if (result != SL_OK)
             return failed("sl_dolphin_sdk_init", result);
 #if defined(__DREAMCAST__)
         sl_dolphin_sdk_set_oom_reclaim(preburst_models_reclaim_ram, NULL);
 #endif
-        if (!headless && !deterministic && !virtual_window)
+        if (!headless && !deterministic && !virtual_window) {
             preburst_keyboard_init();
+            preburst_mouse_init(shown.id);
+        }
 #if defined(__DREAMCAST__)
         newsyx.flags = SL_NEWSYX_NO_AUX | SL_NEWSYX_USE_AUX_RAM;
         newsyx.max_voices = 32;
