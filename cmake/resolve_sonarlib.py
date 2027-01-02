@@ -93,29 +93,31 @@ def parse_lockfile(lock_path: Path) -> dict[str, str]:
 
 
 def extract_pr_override(body: str) -> str:
-    """Extract a Depends-on: or sonarlib: override from a PR description, ignoring HTML comments."""
+    """Extract a sonarlib: or Depends-on: override from a PR description, ignoring HTML comments."""
     cleaned = HTML_COMMENT_RE.sub("", body or "")
     patterns = [
-        # Depends-on: https://github.com/team-osp/sonarlib/pull/42
-        (re.compile(r"(?im)^\s*(?:depends-on|sonarlib)\s*:\s*https?://github\.com/([A-Za-z0-9_.-]+/sonarlib)/pull/(\d+)\b"),
+        # https://github.com/team-osp/sonarlib/pull/42
+        (re.compile(r"(?im)^\s*(?:depends-on\s*:\s*)?(?:sonarlib\s*:\s*)?`?https?://github\.com/([A-Za-z0-9_.-]+/sonarlib)/pull/(\d+)/?`?(?:\s|$)"),
          lambda m: f"{m.group(1)}#{m.group(2)}"),
-        # Depends-on: team-osp/sonarlib#42
-        (re.compile(r"(?im)^\s*(?:depends-on|sonarlib)\s*:\s*([A-Za-z0-9_.-]+/sonarlib)#(\d+)\b"),
+        # https://github.com/team-osp/sonarlib/tree/<ref> or /commit/<sha>
+        (re.compile(r"(?im)^\s*(?:depends-on\s*:\s*)?(?:sonarlib\s*:\s*)?`?https?://github\.com/([A-Za-z0-9_.-]+/sonarlib)/(?:tree|commit)/([^\s,;`]+)`?"),
+         lambda m: f"{m.group(1)}@{m.group(2).rstrip('/')}"),
+        # team-osp/sonarlib#42
+        (re.compile(r"(?im)^\s*(?:depends-on\s*:\s*)?(?:sonarlib\s*:\s*)?`?([A-Za-z0-9_.-]+/sonarlib)#(\d+)`?\b"),
          lambda m: f"{m.group(1)}#{m.group(2)}"),
-        # sonarlib: #42
-        (re.compile(r"(?im)^\s*sonarlib\s*:\s*#(\d+)\b"),
-         lambda m: f"{DEFAULT_SLUG}#{m.group(1)}"),
-        # Depends-on: alice/sonarlib@feat-branch
-        (re.compile(r"(?im)^\s*(?:depends-on|sonarlib)\s*:\s*([A-Za-z0-9_.-]+/sonarlib)@([^\s,;]+)"),
+        # alice/sonarlib@feat-branch
+        (re.compile(r"(?im)^\s*(?:depends-on\s*:\s*)?(?:sonarlib\s*:\s*)?`?([A-Za-z0-9_.-]+/sonarlib)@([^\s,;`]+)`?"),
          lambda m: f"{m.group(1)}@{m.group(2)}"),
-        # sonarlib: feat-branch / v0.4.1 / <sha>
-        (re.compile(r"(?im)^\s*sonarlib\s*:\s*([^\s,;]+)"),
+        # sonarlib: #42 / sonarlib#42 / Depends-on: sonarlib#42
+        (re.compile(r"(?im)^\s*(?:depends-on\s*:\s*)?sonarlib(?:\s*:\s*|\s*)`?#(\d+)`?\b"),
+         lambda m: f"{DEFAULT_SLUG}#{m.group(1)}"),
+        # sonarlib: staging / sonarlib@staging / Depends-on: sonarlib: staging
+        (re.compile(r"(?im)^\s*(?:depends-on\s*:\s*)?sonarlib\s*[:@]\s*`?([^\s,;`]+)`?"),
          lambda m: m.group(1)),
     ]
     for regex, fmt in patterns:
-        m = regex.search(cleaned)
-        if m:
-            val = fmt(m).strip()
+        for m in regex.finditer(cleaned):
+            val = fmt(m).strip().strip("`")
             if val.lower() not in {"none", "n/a", "-", "null", "default"}:
                 return val
     return ""
@@ -123,10 +125,13 @@ def extract_pr_override(body: str) -> str:
 
 def parse_spec(spec: str, default_repo: str) -> tuple[str, str, str]:
     """Parse a ref spec into (repo_url, git_ref_or_name, pr_number)."""
-    spec = spec.strip()
+    spec = spec.strip().strip("`")
     m = re.fullmatch(r"https?://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/pull/(\d+)/?", spec)
     if m:
         return repo_url_from_slug(m.group(1)), f"refs/pull/{m.group(2)}/head", m.group(2)
+    m = re.fullmatch(r"https?://github\.com/([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)/(?:tree|commit)/(.+?)/?", spec)
+    if m:
+        return repo_url_from_slug(m.group(1)), m.group(2).strip(), ""
     m = re.fullmatch(r"([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+)#(\d+)", spec)
     if m:
         return repo_url_from_slug(m.group(1)), f"refs/pull/{m.group(2)}/head", m.group(2)
@@ -207,6 +212,8 @@ def resolve_ref_to_sha(repo_url: str, ref: str, token: str = "") -> tuple[str, s
     if f"refs/tags/{ref}" in by_name:
         return f"refs/tags/{ref}", by_name[f"refs/tags/{ref}"]
 
+    if re.fullmatch(r"[0-9a-fA-F]{7,39}", ref):
+        die(f"could not resolve ref {ref!r} in {repo_url} (short commit SHAs are not supported; use the full 40-char SHA, a branch, tag, or #PR)")
     die(f"could not resolve ref {ref!r} in {repo_url}")
     raise AssertionError("unreachable")
 

@@ -1466,6 +1466,8 @@ foreach(mode IN ITEMS compiles roundtrip offsets classes skin-short)
 endforeach()
 add_test(NAME preburst_import_help COMMAND preburst-import --help)
 set_tests_properties(preburst_import_help PROPERTIES PASS_REGULAR_EXPRESSION "^usage: preburst-import")
+add_test(NAME preburst_resolve_sonarlib
+         COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/resolve_sonarlib_test.py")
 # Every member of the schema's structures named, against the game's types in the test's debug information.
 sonar_add_schema_check(preburst_import_schema importer/preburst.schema TARGET preburst_import_test)
 sonar_add_schema_check(preburst_saves_schema seam/pso_saves.schema TARGET preburst_game_test)

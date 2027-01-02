@@ -240,7 +240,7 @@ jobs:
             echo "- **Commit:** \`${SHA}\`"
             echo "- **Source:** \`${SOURCE}\`"
             echo ""
-            echo "_To target another \`sonarlib\` version in a PR, add one line to the PR description: \`sonarlib: staging\`, \`sonarlib: master\`, \`sonarlib: <40-char-sha>\`, \`sonarlib: <tag>\`, \`sonarlib: owner/sonarlib@branch\`, or \`Depends-on: team-osp/sonarlib#<pr>\`._"
+            echo "_To override in a PR, set \`sonarlib: <branch|#pr|40-char-sha|github-url>\` in the PR description._"
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ -n "${PR_NUM}" ] && [ "${PR_MERGED}" != "true" ]; then
@@ -302,6 +302,7 @@ jobs:
           repo: ${{ needs.pr-checks.outputs.sonarlib_repo }}
           ref: ${{ needs.pr-checks.outputs.sonarlib_ref }}
           sha: ${{ needs.pr-checks.outputs.sonarlib_sha }}
+          source: ${{ needs.pr-checks.outputs.sonarlib_source }}
           token: ${{ secrets.SONARLIB_TOKEN }}
 
       - uses: ./.github/actions/setup-linux
@@ -354,6 +355,7 @@ jobs:
           repo: ${{ needs.pr-checks.outputs.sonarlib_repo }}
           ref: ${{ needs.pr-checks.outputs.sonarlib_ref }}
           sha: ${{ needs.pr-checks.outputs.sonarlib_sha }}
+          source: ${{ needs.pr-checks.outputs.sonarlib_source }}
           token: ${{ secrets.SONARLIB_TOKEN }}
 
       - uses: ./.github/actions/setup-linux
@@ -390,7 +392,7 @@ jobs:
       needs.pr-checks.result == 'success' &&
       needs.pr-checks.outputs.code_changed == 'true' &&
       (
-        (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main')) ||
+        (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/staging')) ||
         (github.event_name == 'pull_request' && (github.base_ref == 'master' || github.base_ref == 'main')) ||
         (github.event_name == 'workflow_dispatch' && inputs.mode == 'full')
       )
@@ -411,6 +413,7 @@ jobs:
           repo: ${{ needs.pr-checks.outputs.sonarlib_repo }}
           ref: ${{ needs.pr-checks.outputs.sonarlib_ref }}
           sha: ${{ needs.pr-checks.outputs.sonarlib_sha }}
+          source: ${{ needs.pr-checks.outputs.sonarlib_source }}
           token: ${{ secrets.SONARLIB_TOKEN }}
 
       - uses: ./.github/actions/setup-windows
